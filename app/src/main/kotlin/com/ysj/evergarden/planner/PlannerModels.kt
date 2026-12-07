@@ -208,6 +208,26 @@ data class TripPlaceOrderBody(val items: List<Item>) {
   data class Item(val tripPlaceId: Long, val dayNumber: Int, val sortOrder: Int)
 }
 
+// AI 순서 정리 (PLAN-09)
+
+/** POST /trips/{tripId}/auto-arrange 본문. 비우면 담긴 장소만 다시 놓아요 */
+@Serializable
+data class AutoArrangeBody(val additionalPlaceIds: List<Long>? = null)
+
+/** 제안된 자리 하나. tripPlaceId가 null이면 새로 더해질 장소 (ADR-060) */
+@Serializable
+data class AutoArrangeItem(val tripPlaceId: Long? = null, val dayNumber: Int, val sortOrder: Int, val place: PlaceSummary)
+
+/** 제안 결과. **저장되지 않아요** (ADR-031) */
+@Serializable
+data class AutoArrangeResult(
+  val items: List<AutoArrangeItem>,
+  /** 지금 순서대로 다녔을 때 이동 거리 합 (직선, 미터) */
+  val currentDistanceMeters: Int = 0,
+  /** 제안한 순서의 이동 거리 합 */
+  val proposedDistanceMeters: Int = 0,
+)
+
 // 코스 지도 (PLAN-10)
 
 @Serializable

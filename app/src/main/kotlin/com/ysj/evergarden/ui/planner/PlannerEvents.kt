@@ -44,4 +44,13 @@ object PlannerEvents {
   fun messageForDetail(text: String) { detailMessage = text }
 
   fun takeDetailMessage(): String? = detailMessage.also { detailMessage = null }
+
+  /** AI 순서를 적용하고 돌아왔을 때 — 상세가 '되돌리기' 토스트를 붙여요 */
+  data class Arranged(val tripId: Long, val dayNumber: Int, val snapshot: TripDetail, val beforeMeters: Double, val afterMeters: Double)
+
+  private var arranged: Arranged? = null
+
+  fun arranged(outcome: Arranged) { arranged = outcome }
+
+  fun takeArranged(tripId: Long): Arranged? = arranged?.takeIf { it.tripId == tripId }?.also { arranged = null }
 }
