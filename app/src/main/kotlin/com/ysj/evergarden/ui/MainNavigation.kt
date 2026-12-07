@@ -10,7 +10,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.ysj.evergarden.community.PostSummary
 import com.ysj.evergarden.planner.PlaceSummary
+import com.ysj.evergarden.ui.community.PostComposeScreen
+import com.ysj.evergarden.ui.community.PostDetailScreen
+import com.ysj.evergarden.ui.community.PostEditScreen
 import com.ysj.evergarden.ui.planner.AutoArrangeScreen
 import com.ysj.evergarden.ui.planner.NearbyPlacesScreen
 import com.ysj.evergarden.ui.planner.PlaceDetailScreen
@@ -48,6 +52,18 @@ data class NearbyPlacesKey(val tripId: Long, val dayNumber: Int) : NavKey
 @Serializable
 data class AutoArrangeKey(val tripId: Long, val dayNumber: Int) : NavKey
 
+/** 게시물 상세 (COMM-03). 피드 요약을 먼저 보여 주고 상세를 받아요 */
+@Serializable
+data class PostDetailKey(val summary: PostSummary) : NavKey
+
+/** 게시물 쓰기 (COMM-04) */
+@Serializable
+data object PostComposeKey : NavKey
+
+/** 게시물 본문 고치기 (COMM-05) */
+@Serializable
+data class PostEditKey(val postId: Long, val original: String) : NavKey
+
 /** 화면 어디서나 다음 화면을 쌓거나 뒤로 갈 때 써요 */
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
@@ -76,6 +92,9 @@ fun MainNavigation() {
         entry<PlaceDetailKey> { key -> PlaceDetailScreen(key.summary, key.fromSearch) }
         entry<NearbyPlacesKey> { key -> NearbyPlacesScreen(key.tripId, key.dayNumber) }
         entry<AutoArrangeKey> { key -> AutoArrangeScreen(key.tripId, key.dayNumber) }
+        entry<PostDetailKey> { key -> PostDetailScreen(key.summary) }
+        entry<PostComposeKey> { PostComposeScreen() }
+        entry<PostEditKey> { key -> PostEditScreen(key.postId, key.original) }
       },
     )
   }
