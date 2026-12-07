@@ -1,5 +1,6 @@
 package com.ysj.evergarden.community
 
+import com.ysj.evergarden.archive.ArchiveTheme
 import com.ysj.evergarden.network.ApiDateCoding
 import com.ysj.evergarden.network.ApiRequest
 import com.ysj.evergarden.network.HttpMethod
@@ -78,12 +79,6 @@ data class SharedCourseSummary(
   val placeCount: Int = 0,
   @Serializable(with = BlankAsNullSerializer::class) val thumbnailUrl: String? = null,
 )
-
-/** 아카이브 테마 (iOS `ArchiveTheme`) */
-@Serializable
-enum class ArchiveTheme(val label: String) {
-  BOOK("책"), POLAROID("폴라로이드"), ALBUM("앨범"), SCRAPBOOK("스크랩북"),
-}
 
 /** 상세에 담긴 공유 아카이브 — ArchiveSummary 중 화면에 쓰는 것만 */
 @Serializable
