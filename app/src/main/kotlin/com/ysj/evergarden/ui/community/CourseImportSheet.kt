@@ -143,7 +143,7 @@ fun CourseImportSheet(postId: Long, course: SharedCourseSummary, onDismiss: () -
 
 /** 시트 안 실패 안내 (분홍 상자) */
 @Composable
-private fun ImportProblem(text: String) {
+internal fun ImportProblem(text: String) {
   Row(
     Modifier.fillMaxWidth().background(EG.errorTint, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,

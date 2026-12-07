@@ -19,7 +19,7 @@ import kotlinx.serialization.json.put
  */
 object PlannerApi {
   /** 일정 목록 (PLAN-11). 다가오는 · 진행 중 여행이 먼저(시작일 순), 지난 여행은 뒤(최근 순) — ADR-040 */
-  fun trips(page: Int) = ApiRequest.page<TripSummary>("/trips", Query.page(page))
+  fun trips(page: Int, size: Int = PageSize.DEFAULT) = ApiRequest.page<TripSummary>("/trips", Query.page(page, size))
 
   /** 일정 생성 (PLAN-01). 400 INVALID_DATE_RANGE · 404 REGION_NOT_FOUND */
   fun createTrip(body: TripCreateBody) =
