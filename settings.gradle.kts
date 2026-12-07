@@ -23,6 +23,10 @@ dependencyResolutionManagement {
       }
     }
     mavenCentral()
+    // 카카오 SDK는 카카오 저장소에만 있어요
+    maven("https://devrepo.kakao.com/nexus/content/groups/public/") {
+      content { includeGroup("com.kakao.sdk") }
+    }
   }
 }
 

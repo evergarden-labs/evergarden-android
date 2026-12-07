@@ -7,7 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.ysj.evergarden.designsystem.EverGardenTheme
-import com.ysj.evergarden.ui.MainNavigation
+import com.ysj.evergarden.app.RootScreen
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,8 +17,12 @@ class MainActivity : ComponentActivity() {
       navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
     )
     super.onCreate(savedInstanceState)
+    // 디버그 빌드: 서버 없이 화면 확인 (iOS -EGDebugScreen과 같은 이름)
+    //   adb shell am start -n com.ysj.evergarden/.MainActivity --es egDebugScreen login
+    //   login · onboarding · main · notice-restore · notice-expired · notice-blocked · notice-session
+    val debugScreen = if (BuildConfig.DEBUG) intent.getStringExtra("egDebugScreen") else null
     setContent {
-      EverGardenTheme { MainNavigation() }
+      EverGardenTheme { RootScreen(debugScreen) }
     }
   }
 }
