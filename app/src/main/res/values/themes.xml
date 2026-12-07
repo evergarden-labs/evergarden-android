@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화면이 그려지기 전 잠깐 보이는 바탕도 앱 바탕색(크림)으로 — 흰 화면 깜빡임 방지 -->
+    <style name="Theme.EverGarden" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/eg_background</item>
+    </style>
+</resources>

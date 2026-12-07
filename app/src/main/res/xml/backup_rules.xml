@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 이하 자동 백업. 로그인 토큰(eg_auth)은 백업하지 않아요 —
+     암호 키(Android Keystore)는 백업되지 않아서, 다른 기기로 옮겨지면 어차피 풀 수 없어요. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="eg_auth.xml" />
+</full-backup-content>

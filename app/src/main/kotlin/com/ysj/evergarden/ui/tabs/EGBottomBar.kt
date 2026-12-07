@@ -1,0 +1,158 @@
+package com.ysj.evergarden.ui.tabs
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import com.ysj.evergarden.designsystem.EG
+import com.ysj.evergarden.designsystem.EGFont
+
+/**
+ * 공통 하단 탭 (디자인 캔버스 '8 공통 컴포넌트 › 하단 탭', iOS `CustomBottombar.swift`)
+ * - 짙은 갈색 바탕, 위쪽 모서리만 26 둥글게
+ * - 6칸 균등 배치, 픽셀 아이콘 32 + 영문 라벨
+ * - 선택된 탭: 은은한 밝은 바탕 + 노란 글자, 나머지는 살짝 흐리게
+ */
+@Composable
+fun EGBottomBar(
+  selected: GardenTab,
+  onSelect: (GardenTab) -> Unit,
+  modifier: Modifier = Modifier,
+  /** 탭 아이콘 오른쪽 위 빨간 숫자 (MY MENU ← 안 읽은 알림) */
+  badges: Map<GardenTab, String> = emptyMap(),
+) {
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+      .background(EG.navBackground)
+      // 시스템 내비게이션 바(제스처 막대) 영역까지 갈색으로 채우고, 버튼은 그 위에 둬요
+      .windowInsetsPadding(WindowInsets.navigationBars)
+      .padding(top = 10.dp, start = 6.dp, end = 6.dp, bottom = 8.dp),
+    horizontalArrangement = Arrangement.SpaceEvenly,
+  ) {
+    GardenTab.entries.forEach { tab ->
+      BottomBarItem(
+        tab = tab,
+        isSelected = tab == selected,
+        badge = badges[tab],
+        onClick = { onSelect(tab) },
+        modifier = Modifier.weight(1f),
+      )
+    }
+  }
+}
+
+@Composable
+private fun BottomBarItem(
+  tab: GardenTab,
+  isSelected: Boolean,
+  badge: String?,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  // 픽셀 그림이 뭉개지지 않게 '최근접'으로 키워요
+  val icon = ImageBitmap.imageResource(tab.icon)
+  val painter = remember(icon) { BitmapPainter(icon, filterQuality = FilterQuality.None) }
+
+  Column(
+    modifier = modifier
+      .clip(RoundedCornerShape(14.dp))
+      .background(if (isSelected) EG.navActiveHighlight else Color.Transparent)
+      .clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = onClick,
+      )
+      .semantics(mergeDescendants = true) {
+        role = Role.Tab
+        selected = isSelected
+        contentDescription = tab.accessibilityName
+        if (badge != null) stateDescription = "안 읽은 알림 ${badge}개"
+      }
+      .padding(vertical = 4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Box(modifier = Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+      Image(
+        painter = painter,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+          .sizeIn(maxWidth = 44.dp, maxHeight = 32.dp)
+          .alpha(if (isSelected) 1f else 0.8f),
+      )
+      if (badge != null) {
+        CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+      }
+    }
+    Text(
+      text = tab.label,
+      style = EGFont.body(9.5.sp, FontWeight.Bold),
+      letterSpacing = 0.2.sp,
+      color = if (isSelected) EG.navActive else EG.navInactive,
+      maxLines = 1,
+      softWrap = false,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.padding(top = 5.dp),
+    )
+  }
+}
+
+/** 빨간 숫자 배지 (iOS `EGCountBadge`) */
+@Composable
+private fun CountBadge(text: String, modifier: Modifier = Modifier) {
+  Box(
+    modifier = modifier
+      .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+      .clip(RoundedCornerShape(9.dp))
+      .background(EG.badge)
+      .padding(horizontal = 5.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(text, style = EGFont.body(10.sp, FontWeight.Bold), color = EG.textOnDark)
+  }
+}
+
+@Preview(widthDp = 390)
+@Composable
+private fun EGBottomBarPreview() {
+  EGBottomBar(selected = GardenTab.PLANNER, onSelect = {}, badges = mapOf(GardenTab.MY_MENU to "3"))
+}

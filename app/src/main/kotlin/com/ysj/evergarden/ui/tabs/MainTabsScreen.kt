@@ -1,0 +1,91 @@
+package com.ysj.evergarden.ui.tabs
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.ysj.evergarden.designsystem.EG
+import com.ysj.evergarden.designsystem.EGType
+import com.ysj.evergarden.designsystem.EverGardenTheme
+import com.ysj.evergarden.designsystem.egPixelBackground
+
+/**
+ * 하단 탭 6칸과 각 탭 화면 (iOS `ContentView.swift`).
+ * 1차에서 플래너 · 지도 · 정원 · 커뮤니티 화면이 하나씩 이 자리를 채워요.
+ */
+@Composable
+fun MainTabsScreen() {
+  // 탭 선택은 화면을 돌리거나 앱이 잠깐 정리됐다 돌아와도 유지돼요
+  var selected by rememberSaveable { mutableStateOf(GardenTab.GARDEN) }
+
+  Box(modifier = Modifier.fillMaxSize()) {
+    when (selected) {
+      GardenTab.GARDEN -> PlaceholderTab(GardenTab.GARDEN, "정원", "다녀온 지역에서 식물이 자라는 곳이에요.")
+      GardenTab.ARCHIVE -> PlaceholderTab(GardenTab.ARCHIVE, "아카이브", "여행 사진을 책 · 폴라로이드 · 앨범 · 스크랩북으로 남겨요.")
+      GardenTab.PLANNER -> PlaceholderTab(GardenTab.PLANNER, "여행 플래너", "여행지와 날짜를 정하고 장소를 일자별로 담아요.")
+      GardenTab.TIME_CAPSULE -> PlaceholderTab(GardenTab.TIME_CAPSULE, "타임캡슐", "미래의 나나 친구에게 사진과 글을 봉인해요.")
+      GardenTab.COMMUNITY -> PlaceholderTab(GardenTab.COMMUNITY, "커뮤니티", "다른 여행자의 코스와 아카이브를 구경하고 가져와요.")
+      GardenTab.MY_MENU -> PlaceholderTab(GardenTab.MY_MENU, "마이 메뉴", "내 기록 현황, 알림, 설정을 모아 둔 곳이에요.")
+    }
+
+    EGBottomBar(
+      selected = selected,
+      onSelect = { selected = it },
+      modifier = Modifier.align(Alignment.BottomCenter),
+    )
+  }
+}
+
+/** 아직 만들지 않은 탭 자리. 화면 제목 · 픽셀 바탕만 iOS와 같게 */
+@Composable
+private fun PlaceholderTab(tab: GardenTab, title: String, description: String) {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .egPixelBackground(tab.pattern)
+      .windowInsetsPadding(WindowInsets.statusBars)
+      .padding(horizontal = 20.dp, vertical = 16.dp),
+  ) {
+    Text(title, style = EGType.screenTitle, color = EG.textTitle)
+    Text(
+      text = description,
+      style = EGType.bodyRegular,
+      color = EG.textBody,
+      modifier = Modifier
+        .padding(top = 16.dp)
+        .fillMaxWidth()
+        .border(1.dp, EG.lineSoft, RoundedCornerShape(18.dp))
+        .background(EG.surface, RoundedCornerShape(18.dp))
+        .padding(16.dp),
+    )
+    Text(
+      text = "곧 만들어요 🌱",
+      style = EGType.caption,
+      color = EG.textSecondary,
+      modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+    )
+  }
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun MainTabsPreview() {
+  EverGardenTheme { MainTabsScreen() }
+}
