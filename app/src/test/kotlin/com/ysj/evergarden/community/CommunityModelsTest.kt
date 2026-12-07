@@ -3,6 +3,7 @@ package com.ysj.evergarden.community
 import com.ysj.evergarden.network.ApiDateCoding
 import com.ysj.evergarden.network.ApiJson
 import com.ysj.evergarden.ui.community.ReportTarget
+import java.time.LocalDate
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,5 +74,23 @@ class CommunityModelsTest {
     assertEquals("""{"content":"좋았어요","tripId":9}""", body)
     val report = ApiJson.encodeToString(ReportBody.serializer(), ReportBody(ReportReason.FALSE_INFO))
     assertEquals("""{"reason":"FALSE_INFO"}""", report)
+  }
+
+  @Test
+  fun `코스 가져오기 — 시작일에서 원본 일수만큼, 본문은 날짜만`() {
+    val start = LocalDate.parse("2026-12-30")
+    // 2박 3일 → 해를 넘겨도 3일
+    assertEquals(LocalDate.parse("2027-01-01"), CourseImport.endDate(start, LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-03")))
+    // 당일치기
+    assertEquals(start, CourseImport.endDate(start, LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-01")))
+    val body = ApiJson.encodeToString(CourseImportBody.serializer(), CourseImportBody(start))
+    assertEquals("""{"startDate":"2026-12-30"}""", body)
+  }
+
+  @Test
+  fun `작성자 프로필 — 빈 사진은 없음으로`() {
+    val profile = ApiJson.decodeFromString<PublicProfile>("""{"userId":2,"nickname":"바다","profileImageUrl":"","postCount":3}""")
+    assertNull(profile.profileImageUrl)
+    assertEquals(3, profile.postCount)
   }
 }
