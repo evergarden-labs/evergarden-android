@@ -79,6 +79,8 @@ class CommentActions(
   /** 답글 달기 · 고치기를 누르면 입력창에 커서를 줘요 */
   val focusComposer: () -> Unit,
   val report: (ReportTarget) -> Unit,
+  /** 사진 · 닉네임을 누르면 그 사람 프로필. 프로필에서 연 상세면 null (프로필이 또 쌓이지 않게) */
+  val openAuthor: ((PostAuthor) -> Unit)? = null,
 )
 
 /**
@@ -198,9 +200,9 @@ private fun CommentCard(comment: PostComment, thread: CommentThread, postAuthorI
       .padding(12.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    ProfileImage(comment.author.profileImageUrl, 40.dp)
+    ProfileImage(comment.author.profileImageUrl, 40.dp, Modifier.authorClick(comment.author, actions.openAuthor))
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      NameRow(comment.author, comment.createdAt, comment.isEdited, postAuthorId, small = false)
+      NameRow(comment.author, comment.createdAt, comment.isEdited, postAuthorId, small = false, actions.openAuthor)
       BodyText(comment.content.orEmpty())
       Row(Modifier.offset(x = (-8).dp)) {
         ActionButton(if (replying) "답글 다는 중" else "답글 달기", if (replying) EG.green else EG.textSecondary, icon = R.drawable.ic_reply) {
@@ -256,9 +258,9 @@ private fun ReplyCard(reply: PostReply, postAuthorId: Long, myUserId: Long?, thr
         .padding(horizontal = 12.dp, vertical = 10.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      ProfileImage(reply.author.profileImageUrl, 32.dp)
+      ProfileImage(reply.author.profileImageUrl, 32.dp, Modifier.authorClick(reply.author, actions.openAuthor))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        NameRow(reply.author, reply.createdAt, reply.isEdited, postAuthorId, small = true)
+        NameRow(reply.author, reply.createdAt, reply.isEdited, postAuthorId, small = true, actions.openAuthor)
         BodyText(reply.content.orEmpty())
         Row(Modifier.offset(x = (-8).dp)) {
           if (mine) {
@@ -281,14 +283,21 @@ private fun ReplyCard(reply: PostReply, postAuthorId: Long, myUserId: Long?, thr
 }
 
 @Composable
-private fun NameRow(author: PostAuthor, createdAt: java.time.Instant, edited: Boolean, postAuthorId: Long, small: Boolean) {
+private fun NameRow(
+  author: PostAuthor,
+  createdAt: java.time.Instant,
+  edited: Boolean,
+  postAuthorId: Long,
+  small: Boolean,
+  openAuthor: ((PostAuthor) -> Unit)?,
+) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(
       author.nickname,
       style = EGFont.body(if (small) 13.sp else 14.sp, FontWeight.Bold),
       color = EG.textBody,
       maxLines = 1,
-      modifier = Modifier.weight(1f, fill = false),
+      modifier = Modifier.weight(1f, fill = false).authorClick(author, openAuthor),
     )
     if (author.userId == postAuthorId) {
       Text(
@@ -456,3 +465,7 @@ fun CommentComposer(thread: CommentThread, focusRequester: FocusRequester, onSen
     }
   }
 }
+
+/** 사진 · 닉네임을 누르면 그 사람 프로필 */
+private fun Modifier.authorClick(author: PostAuthor, open: ((PostAuthor) -> Unit)?): Modifier =
+  if (open == null) this else clickable(onClickLabel = "${author.nickname} 프로필 보기", role = Role.Button) { open(author) }
