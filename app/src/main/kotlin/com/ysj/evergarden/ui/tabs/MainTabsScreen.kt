@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.tabs
 
+import com.ysj.evergarden.ui.archive.ArchiveListScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,7 +41,7 @@ fun MainTabsScreen() {
   Box(modifier = Modifier.fillMaxSize()) {
     when (selected) {
       GardenTab.GARDEN -> PlaceholderTab(GardenTab.GARDEN, "정원", "다녀온 지역에서 식물이 자라는 곳이에요.")
-      GardenTab.ARCHIVE -> PlaceholderTab(GardenTab.ARCHIVE, "아카이브", "여행 사진을 책 · 폴라로이드 · 앨범 · 스크랩북으로 남겨요.")
+      GardenTab.ARCHIVE -> ArchiveListScreen()
       GardenTab.PLANNER -> PlannerListScreen()
       GardenTab.TIME_CAPSULE -> PlaceholderTab(GardenTab.TIME_CAPSULE, "타임캡슐", "미래의 나나 친구에게 사진과 글을 봉인해요.")
       GardenTab.COMMUNITY -> CommunityFeedScreen()

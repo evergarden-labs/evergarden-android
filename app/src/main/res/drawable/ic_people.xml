@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 함께하는 사람 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#4A3426" android:pathData="M9,11 A3.5,3.5 0 1,1 9,4 A3.5,3.5 0 1,1 9,11 Z M2,20 C2,15.8 5,13.5 9,13.5 C13,13.5 16,15.8 16,20 Z" />
+    <path android:fillColor="#4A3426" android:pathData="M16.5,11 A3,3 0 1,1 16.5,5 A3,3 0 1,1 16.5,11 Z M17.5,13.6 C20.3,14 22,16 22,19 L17.6,19 C17.4,16.8 16.6,15 15.2,13.8 C15.9,13.6 16.7,13.5 17.5,13.6 Z" />
+</vector>

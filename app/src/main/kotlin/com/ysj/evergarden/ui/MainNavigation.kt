@@ -10,10 +10,15 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.ysj.evergarden.archive.ArchiveSummary
 import com.ysj.evergarden.community.PostSummary
+import com.ysj.evergarden.community.SharedArchiveSummary
 import com.ysj.evergarden.community.SharedCourseSummary
 import com.ysj.evergarden.planner.PlaceSummary
+import com.ysj.evergarden.ui.archive.ArchiveCreateScreen
+import com.ysj.evergarden.ui.archive.ArchiveDetailScreen
 import com.ysj.evergarden.ui.community.AuthorProfileScreen
+import com.ysj.evergarden.ui.community.SharedArchiveScreen
 import com.ysj.evergarden.ui.community.PostComposeScreen
 import com.ysj.evergarden.ui.community.PostDetailScreen
 import com.ysj.evergarden.ui.community.PostEditScreen
@@ -76,6 +81,16 @@ data class SharedCourseKey(val postId: Long, val course: SharedCourseSummary, va
 data class AuthorProfileKey(val userId: Long) : NavKey
 
 /** 화면 어디서나 다음 화면을 쌓거나 뒤로 갈 때 써요 */
+@Serializable
+data class SharedArchiveKey(val postId: Long, val archive: SharedArchiveSummary, val authorName: String, val canImport: Boolean) : NavKey
+
+/** 아카이브 보기 — 목록에서 받은 요약으로 머리띠를 먼저 그려요 */
+@Serializable
+data class ArchiveDetailKey(val summary: ArchiveSummary) : NavKey
+
+@Serializable
+data object ArchiveCreateKey : NavKey
+
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
 /**
@@ -108,6 +123,9 @@ fun MainNavigation() {
         entry<PostEditKey> { key -> PostEditScreen(key.postId, key.original) }
         entry<SharedCourseKey> { key -> SharedCourseScreen(key.postId, key.course, key.authorName, key.canImport) }
         entry<AuthorProfileKey> { key -> AuthorProfileScreen(key.userId) }
+        entry<SharedArchiveKey> { key -> SharedArchiveScreen(key.postId, key.archive, key.authorName, key.canImport) }
+        entry<ArchiveDetailKey> { key -> ArchiveDetailScreen(key.summary) }
+        entry<ArchiveCreateKey> { ArchiveCreateScreen() }
       },
     )
   }

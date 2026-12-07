@@ -88,6 +88,7 @@ import com.ysj.evergarden.planner.RegionCatalog
 import com.ysj.evergarden.planner.TripFormatting
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.AuthorProfileKey
+import com.ysj.evergarden.ui.SharedArchiveKey
 import com.ysj.evergarden.ui.SharedCourseKey
 import com.ysj.evergarden.community.PostAuthor
 import com.ysj.evergarden.ui.PostEditKey
@@ -285,6 +286,7 @@ fun PostDetailScreen(post: PostSummary, opensAuthor: Boolean = true) {
   var deleteTarget by remember { mutableStateOf<CommentThread.DeleteTarget?>(null) }
   var reporting by remember { mutableStateOf<ReportTarget?>(null) }
   var importingCourse by remember { mutableStateOf(false) }
+  var importingArchive by remember { mutableStateOf(false) }
 
   val isMine = myUserId != null && (viewModel.detail?.author?.userId ?: post.author.userId) == myUserId
 
@@ -368,6 +370,8 @@ fun PostDetailScreen(post: PostSummary, opensAuthor: Boolean = true) {
                     openAuthor = if (opensAuthor) { author -> backStack.add(AuthorProfileKey(author.userId)) } else null,
                     openCourse = { d, course -> backStack.add(SharedCourseKey(d.postId, course, d.author.nickname, canImport = !isMine)) },
                     importCourse = if (isMine) null else { { importingCourse = true } },
+                    openArchive = { d, archive -> backStack.add(SharedArchiveKey(d.postId, archive, d.author.nickname, canImport = !isMine)) },
+                    importArchive = if (isMine) null else { { importingArchive = true } },
                   ),
                 )
               }
@@ -429,6 +433,16 @@ fun PostDetailScreen(post: PostSummary, opensAuthor: Boolean = true) {
       confirmTitle = "삭제",
       onConfirm = { viewModel.deleteComment(target) },
       onDismiss = { deleteTarget = null },
+    )
+  }
+
+  val sharedArchive = viewModel.detail?.sharedArchive
+  if (importingArchive && sharedArchive != null) {
+    ArchiveImportSheet(
+      viewModel.postId,
+      sharedArchive,
+      onDismiss = { importingArchive = false },
+      onSourceGone = viewModel::retry,
     )
   }
 
@@ -541,6 +555,9 @@ private class ShareActions(
   val openCourse: (PostDetail, SharedCourseSummary) -> Unit,
   /** 내 글이면 null — 가져오기 버튼을 숨겨요 */
   val importCourse: (() -> Unit)?,
+  val openArchive: (PostDetail, SharedArchiveSummary) -> Unit,
+  /** 내 글이면 null */
+  val importArchive: (() -> Unit)?,
 )
 
 private val CourseTint = Color(0xFFEAF3E0)
@@ -562,7 +579,7 @@ private fun Shares(post: PostDetail, actions: ShareActions) {
     }
     if (post.shareType.includesArchive) {
       val archive = post.sharedArchive
-      if (archive != null && !post.isArchiveDeleted) ArchiveCard(archive)
+      if (archive != null && !post.isArchiveDeleted) ArchiveCard(archive, { actions.openArchive(post, archive) }, actions.importArchive)
       else DeletedShareCard(
         "삭제된 아카이브예요",
         "작성자가 원본 아카이브를 지워서 볼 수도, 틀을 가져올 수도 없어요. 글과 댓글은 그대로 볼 수 있어요.",
@@ -628,19 +645,40 @@ private fun RowScope.CourseSummaryRow(course: SharedCourseSummary) {
 }
 
 @Composable
-private fun ArchiveCard(archive: SharedArchiveSummary) {
-  ShareCardFrame {
-    ShareThumb(archive.coverImageUrl, R.drawable.ic_photo, ArchiveTint, ArchiveLine, iconColor = Color.White)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      Text(
-        buildAnnotatedString {
-          withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append("아카이브 ") }
-          withStyle(SpanStyle(fontSize = 12.sp, color = EG.textSecondary)) { append("· ${archive.theme.label} · 사진·영상 ${archive.itemCount}") }
-        },
-        style = EGFont.body(15.sp),
-        color = EG.textBody,
-      )
-      Text("${archive.title}. 가져오면 사진은 빼고 틀만 복사돼요.", style = EGFont.body(13.sp), color = ShareSubText, maxLines = 2)
+private fun ArchiveCard(archive: SharedArchiveSummary, onOpen: () -> Unit, onImport: (() -> Unit)?) {
+  val shape = RoundedCornerShape(18.dp)
+  Column(
+    Modifier.fillMaxWidth().background(EG.surface, shape).border(2.dp, EG.outline, shape).padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .clickable(onClickLabel = "아카이브 미리보기", onClick = onOpen)
+        .semantics(mergeDescendants = true) {},
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      ShareThumb(archive.coverImageUrl, R.drawable.ic_photo, ArchiveTint, ArchiveLine, iconColor = Color.White)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+          buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append("아카이브 ") }
+            withStyle(SpanStyle(fontSize = 12.sp, color = EG.textSecondary)) { append("· ${archive.theme.label} · 사진·영상 ${archive.itemCount}") }
+          },
+          style = EGFont.body(15.sp),
+          color = EG.textBody,
+        )
+        Text("${archive.title}. 가져오면 사진은 빼고 틀만 복사돼요.", style = EGFont.body(13.sp), color = ShareSubText, maxLines = 2)
+      }
+      EGIcon(R.drawable.ic_chevron_right, tint = EG.lineDashed, size = 14.dp)
+    }
+    if (onImport != null) {
+      EGButton(onImport, Modifier.fillMaxWidth(), role = EGButtonRole.PRIMARY, size = EGButtonSize.SMALL) {
+        EGIcon(R.drawable.ic_download, tint = EG.textTitle, size = 16.dp)
+        Text("이 틀로 내 아카이브 만들기", modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+      }
     }
   }
 }
