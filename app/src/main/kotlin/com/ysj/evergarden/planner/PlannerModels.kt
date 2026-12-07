@@ -53,6 +53,27 @@ data class PlaceSummary(
   val region: RegionSummary,
 )
 
+/** 장소 상세 (PLAN-07). 이용 시간 · 휴무일은 콘텐츠랩 원문 그대로 (ADR-049) */
+@Serializable
+data class PlaceDetail(
+  val placeId: Long,
+  val contentId: String? = null,
+  val contentTypeId: String? = null,
+  val title: String,
+  @Serializable(with = BlankAsNullSerializer::class) val thumbnailUrl: String? = null,
+  val lat: Double,
+  val lng: Double,
+  val region: RegionSummary,
+  val addr: String? = null,
+  val tel: String? = null,
+  val overview: String? = null,
+  val useTime: String? = null,
+  val restDate: String? = null,
+  @Serializable(with = BlankFilteredListSerializer::class) val imageUrls: List<String> = emptyList(),
+) {
+  val summary get() = PlaceSummary(placeId, contentId, contentTypeId, title, thumbnailUrl, lat, lng, region)
+}
+
 // 일정
 
 /** 오늘과 여행 기간을 비교해 서버가 계산 */

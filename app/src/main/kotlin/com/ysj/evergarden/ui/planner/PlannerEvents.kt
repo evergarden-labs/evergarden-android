@@ -30,4 +30,18 @@ object PlannerEvents {
 
   /** 그 일정이면 한 번만 꺼내 줘요 */
   fun takeCreated(tripId: Long): TripDetail? = justCreated?.takeIf { it.tripId == tripId }?.also { justCreated = null }
+
+  /** 상세에서 장소 검색 · 주변 추천으로 넘길 때 받아 둔 일정 (다시 받지 않고 바로 그리려고) */
+  private var stashed: TripDetail? = null
+
+  fun stash(detail: TripDetail) { stashed = detail }
+
+  fun stashed(tripId: Long): TripDetail? = stashed?.takeIf { it.tripId == tripId }
+
+  /** 일정 상세로 돌아갔을 때 보여줄 토스트 ('2일차에 3곳을 담았어요') */
+  private var detailMessage: String? = null
+
+  fun messageForDetail(text: String) { detailMessage = text }
+
+  fun takeDetailMessage(): String? = detailMessage.also { detailMessage = null }
 }

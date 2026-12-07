@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
@@ -84,6 +85,9 @@ import com.ysj.evergarden.planner.TripDetail
 import com.ysj.evergarden.planner.TripFormatting
 import com.ysj.evergarden.planner.TripPlace
 import com.ysj.evergarden.ui.LocalBackStack
+import com.ysj.evergarden.ui.NearbyPlacesKey
+import com.ysj.evergarden.ui.PlaceDetailKey
+import com.ysj.evergarden.ui.PlaceSearchKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,6 +112,8 @@ fun TripDetailScreen(tripId: Long) {
 
   // 방금 만든 일정이어도 서버 기준으로 한 번 더 받아요. 부제의 "제주 제주시"에는 지역 목록이 필요해요
   LaunchedEffect(viewModel) { viewModel.load() }
+  // 장소 검색 · 주변 추천에서 담고 돌아왔으면 알려줘요
+  LaunchedEffect(Unit) { PlannerEvents.takeDetailMessage()?.let { toast.show(it) } }
   LaunchedEffect(Unit) { RegionCatalog.shared.loadIfNeeded() }
 
   val actions = remember(viewModel, toast, scope) { DetailActions(viewModel, toast, scope) }
@@ -294,12 +300,25 @@ private fun DetailSheet(trip: TripDetail, viewModel: TripDetailViewModel, action
 
     Box(Modifier.weight(1f)) { StopList(viewModel, actions) }
 
-    // 다음 단계에서 붙일 기능
+    val backStack = LocalBackStack.current
+    val dayNumber = viewModel.currentDay?.dayNumber ?: 1
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      EGButton("+ 장소 검색", { actions.toast.show("장소 검색은 곧 만들어요") }, Modifier.weight(1f), role = EGButtonRole.SECONDARY, size = EGButtonSize.SMALL)
+      EGButton(
+        "+ 장소 검색",
+        {
+          PlannerEvents.stash(trip)
+          backStack.add(PlaceSearchKey(trip.tripId, dayNumber))
+        },
+        Modifier.weight(1f),
+        role = EGButtonRole.SECONDARY,
+        size = EGButtonSize.SMALL,
+      )
       EGButton(
         "주변 5km 추천",
-        { actions.toast.show("주변 추천은 곧 만들어요") },
+        {
+          PlannerEvents.stash(trip)
+          backStack.add(NearbyPlacesKey(trip.tripId, dayNumber))
+        },
         Modifier.weight(1f),
         role = EGButtonRole.SECONDARY,
         size = EGButtonSize.SMALL,
@@ -417,6 +436,7 @@ private fun StopRow(index: Int, stop: TripPlace, day: TripDay, viewModel: TripDe
   val otherDays = viewModel.days.filter { it.dayNumber != day.dayNumber }
   var menu by remember { mutableStateOf(false) }
   var dayMenu by remember { mutableStateOf(false) }
+  val backStack = LocalBackStack.current
   val number = index + 1
   val category = PlaceCategory.name(stop.place.contentTypeId)
 
@@ -436,7 +456,7 @@ private fun StopRow(index: Int, stop: TripPlace, day: TripDay, viewModel: TripDe
     Row(
       Modifier
         .fillMaxWidth()
-        .clickable(enabled = !viewModel.isEditingPlaces, onClickLabel = "편집 메뉴 열기") { menu = true }
+        .clickable(onClickLabel = "장소 정보 보기") { backStack.add(PlaceDetailKey(stop.place)) }
         .semantics(mergeDescendants = true) {
           contentDescription = "${number}번째, ${stop.place.title}" + (category?.let { ", $it" } ?: "")
           // 화면 읽기에서도 메뉴를 열지 않고 바로 고를 수 있게
@@ -460,7 +480,13 @@ private fun StopRow(index: Int, stop: TripPlace, day: TripDay, viewModel: TripDe
         EGLineText(stop.place.title, EGFont.body(15.sp, FontWeight.Bold), EG.textBody)
         if (category != null) Text(category, style = EGType.captionSmall, color = EG.textSecondary)
       }
-      Box(Modifier.size(width = 28.dp, height = 28.dp), contentAlignment = Alignment.Center) {
+      Box(
+        Modifier
+          .size(40.dp)
+          .clip(CircleShape)
+          .clickable(enabled = !viewModel.isEditingPlaces, role = Role.Button, onClickLabel = "편집 메뉴 열기") { menu = true },
+        contentAlignment = Alignment.Center,
+      ) {
         EGIcon(R.drawable.ic_more, tint = EG.lineDashed, size = 20.dp)
       }
     }
