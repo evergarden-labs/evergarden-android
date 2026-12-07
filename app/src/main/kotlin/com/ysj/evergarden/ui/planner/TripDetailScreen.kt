@@ -84,6 +84,7 @@ import com.ysj.evergarden.planner.TripDay
 import com.ysj.evergarden.planner.TripDetail
 import com.ysj.evergarden.planner.TripFormatting
 import com.ysj.evergarden.planner.TripPlace
+import com.ysj.evergarden.ui.AutoArrangeKey
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.NearbyPlacesKey
 import com.ysj.evergarden.ui.PlaceDetailKey
@@ -110,13 +111,20 @@ fun TripDetailScreen(tripId: Long) {
   var showEdit by remember { mutableStateOf(false) }
   var askDelete by remember { mutableStateOf(false) }
 
+  val actions = remember(viewModel, toast, scope) { DetailActions(viewModel, toast, scope) }
+
   // 방금 만든 일정이어도 서버 기준으로 한 번 더 받아요. 부제의 "제주 제주시"에는 지역 목록이 필요해요
-  LaunchedEffect(viewModel) { viewModel.load() }
+  LaunchedEffect(viewModel) {
+    viewModel.load()
+    // AI 순서를 적용하고 돌아왔으면 새로 받은 뒤에 '되돌리기'를 붙여요 (되돌리기는 지금 일정 기준이라)
+    PlannerEvents.takeArranged(tripId)?.let { outcome ->
+      viewModel.selectedDay = outcome.dayNumber
+      actions.arranged(outcome)
+    }
+  }
   // 장소 검색 · 주변 추천에서 담고 돌아왔으면 알려줘요
   LaunchedEffect(Unit) { PlannerEvents.takeDetailMessage()?.let { toast.show(it) } }
   LaunchedEffect(Unit) { RegionCatalog.shared.loadIfNeeded() }
-
-  val actions = remember(viewModel, toast, scope) { DetailActions(viewModel, toast, scope) }
 
   Box(Modifier.fillMaxSize().background(EG.background)) {
     when (val phase = viewModel.phase) {
@@ -231,6 +239,14 @@ private class DetailActions(val viewModel: TripDetailViewModel, val toast: EGToa
     }
   }
 
+  fun arranged(outcome: PlannerEvents.Arranged) {
+    toast.show(
+      "${outcome.dayNumber}일차 순서를 바꿨어요 · ${GeoDistance.text(outcome.beforeMeters)} → ${GeoDistance.text(outcome.afterMeters)}",
+      "되돌리기",
+      6_000,
+    ) { revert(outcome.snapshot) }
+  }
+
   fun moveToDay(stop: TripPlace, day: Int) = run("") {
     viewModel.move(stop, day)
     PlannerEvents.changed()
@@ -325,7 +341,10 @@ private fun DetailSheet(trip: TripDetail, viewModel: TripDetailViewModel, action
         enabled = viewModel.currentDay?.places?.isNotEmpty() == true,
       )
     }
-    AiCard(viewModel.hasAnyPlace) { actions.toast.show("AI 순서 정리는 곧 만들어요") }
+    AiCard(viewModel.hasAnyPlace) {
+      PlannerEvents.stash(trip)
+      backStack.add(AutoArrangeKey(trip.tripId, dayNumber))
+    }
   }
 }
 

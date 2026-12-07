@@ -11,6 +11,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.ysj.evergarden.planner.PlaceSummary
+import com.ysj.evergarden.ui.planner.AutoArrangeScreen
 import com.ysj.evergarden.ui.planner.NearbyPlacesScreen
 import com.ysj.evergarden.ui.planner.PlaceDetailScreen
 import com.ysj.evergarden.ui.planner.PlaceSearchScreen
@@ -43,6 +44,10 @@ data class PlaceDetailKey(val summary: PlaceSummary, val fromSearch: Boolean = f
 @Serializable
 data class NearbyPlacesKey(val tripId: Long, val dayNumber: Int) : NavKey
 
+/** AI 순서 정리 미리보기 (보던 날부터) */
+@Serializable
+data class AutoArrangeKey(val tripId: Long, val dayNumber: Int) : NavKey
+
 /** 화면 어디서나 다음 화면을 쌓거나 뒤로 갈 때 써요 */
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
@@ -70,6 +75,7 @@ fun MainNavigation() {
         entry<PlaceSearchKey> { key -> PlaceSearchScreen(key.tripId, key.dayNumber) }
         entry<PlaceDetailKey> { key -> PlaceDetailScreen(key.summary, key.fromSearch) }
         entry<NearbyPlacesKey> { key -> NearbyPlacesScreen(key.tripId, key.dayNumber) }
+        entry<AutoArrangeKey> { key -> AutoArrangeScreen(key.tripId, key.dayNumber) }
       },
     )
   }

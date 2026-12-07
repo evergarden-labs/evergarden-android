@@ -79,4 +79,8 @@ object PlannerApi {
   /** 주변 추천 (PLAN-08). 그날 담긴 장소들 반경 5km, 이미 담은 곳 제외, 가까운 순 (ADR-042) */
   fun nearbyPlaces(tripId: Long, dayNumber: Int, page: Int = 1, size: Int = PageSize.DEFAULT) =
     ApiRequest.page<PlaceSummary>("/trips/$tripId/nearby-places", listOf("dayNumber" to dayNumber.toString()) + Query.page(page, size))
+
+  /** AI 순서 정리 미리보기 (PLAN-09). **저장하지 않아요** — 적용은 순서 저장(reorderTripPlaces)으로 그날만 (ADR-031) */
+  fun autoArrange(tripId: Long, additionalPlaceIds: List<Long>? = null) =
+    ApiRequest.of<AutoArrangeResult>(HttpMethod.POST, "/trips/$tripId/auto-arrange", body = ApiRequest.body(AutoArrangeBody(additionalPlaceIds)))
 }
