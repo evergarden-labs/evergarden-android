@@ -14,7 +14,7 @@ data object MainTabs : NavKey
 
 /**
  * 앱의 화면 쌓기. 하단 탭은 [MainTabs] 한 화면 안에서 바뀌고, 상세 화면은 그 위로 쌓여요.
- * (로그인 · 온보딩 분기는 2주차에 iOS `RootView`처럼 앞에 붙여요)
+ * 로그인 · 온보딩 분기는 그 앞의 [com.ysj.evergarden.app.RootScreen]이 해요.
  */
 @Composable
 fun MainNavigation() {

@@ -1,8 +1,23 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
+
+/**
+ * 소셜 로그인 키 — 저장소에 올리지 않는 local.properties에서 읽어요 (iOS는 Config/Secrets.xcconfig).
+ * 비어 있으면 그 제공자 로그인만 꺼지고 앱은 그대로 빌드돼요.
+ *   KAKAO_NATIVE_APP_KEY=...
+ *   NAVER_CLIENT_ID=...
+ *   NAVER_CLIENT_SECRET=...
+ * 구글은 키가 필요 없어요 — 패키지 이름 + 서명(SHA-1)으로 Google Cloud의 안드로이드 클라이언트와 짝지어져요.
+ */
+val localProperties = Properties().apply {
+  rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun secret(name: String): String = (localProperties.getProperty(name) ?: "").trim()
 
 android {
   namespace = "com.ysj.evergarden"
@@ -13,6 +28,13 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
+
+    val kakaoKey = secret("KAKAO_NATIVE_APP_KEY")
+    buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"$kakaoKey\"")
+    buildConfigField("String", "NAVER_CLIENT_ID", "\"${secret("NAVER_CLIENT_ID")}\"")
+    buildConfigField("String", "NAVER_CLIENT_SECRET", "\"${secret("NAVER_CLIENT_SECRET")}\"")
+    // 카카오톡에서 로그인하고 돌아올 주소 kakao{네이티브 앱 키}://oauth — 키가 없으면 아무도 안 쓰는 값으로
+    manifestPlaceholders["kakaoScheme"] = if (kakaoKey.isEmpty()) "kakao-not-configured" else "kakao$kakaoKey"
   }
 
   buildTypes {
@@ -90,6 +112,11 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.kotlinx.coroutines.android)
   testImplementation(libs.okhttp.mockwebserver)
+
+  // 소셜 로그인
+  implementation(libs.kakao.sdk.user)
+  implementation(libs.naver.oauth)
+  implementation(libs.play.services.auth)
 
   // Navigation
   implementation(libs.androidx.navigation3.ui)
