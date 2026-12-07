@@ -10,6 +10,10 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.ysj.evergarden.planner.PlaceSummary
+import com.ysj.evergarden.ui.planner.NearbyPlacesScreen
+import com.ysj.evergarden.ui.planner.PlaceDetailScreen
+import com.ysj.evergarden.ui.planner.PlaceSearchScreen
 import com.ysj.evergarden.ui.planner.TripCreateScreen
 import com.ysj.evergarden.ui.planner.TripDetailScreen
 import com.ysj.evergarden.ui.tabs.MainTabsScreen
@@ -26,6 +30,18 @@ data class TripDetailKey(val tripId: Long) : NavKey
 /** 새 일정 만들기 (PLAN-01) */
 @Serializable
 data object TripCreateKey : NavKey
+
+/** 장소 검색 · 일정에 담기 (PLAN-06 · PLAN-02) */
+@Serializable
+data class PlaceSearchKey(val tripId: Long, val dayNumber: Int) : NavKey
+
+/** 장소 상세 (PLAN-07). [fromSearch]면 아래에 '일정에 추가' (장소 검색이 고른 날에 담아요) */
+@Serializable
+data class PlaceDetailKey(val summary: PlaceSummary, val fromSearch: Boolean = false) : NavKey
+
+/** 주변 5km 추천 (PLAN-08) */
+@Serializable
+data class NearbyPlacesKey(val tripId: Long, val dayNumber: Int) : NavKey
 
 /** 화면 어디서나 다음 화면을 쌓거나 뒤로 갈 때 써요 */
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
@@ -51,6 +67,9 @@ fun MainNavigation() {
         entry<MainTabs> { MainTabsScreen() }
         entry<TripDetailKey> { key -> TripDetailScreen(key.tripId) }
         entry<TripCreateKey> { TripCreateScreen() }
+        entry<PlaceSearchKey> { key -> PlaceSearchScreen(key.tripId, key.dayNumber) }
+        entry<PlaceDetailKey> { key -> PlaceDetailScreen(key.summary, key.fromSearch) }
+        entry<NearbyPlacesKey> { key -> NearbyPlacesScreen(key.tripId, key.dayNumber) }
       },
     )
   }

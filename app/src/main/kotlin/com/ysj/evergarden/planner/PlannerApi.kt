@@ -2,6 +2,7 @@ package com.ysj.evergarden.planner
 
 import com.ysj.evergarden.network.ApiRequest
 import com.ysj.evergarden.network.HttpMethod
+import com.ysj.evergarden.network.PageSize
 import com.ysj.evergarden.network.Query
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
@@ -9,7 +10,7 @@ import kotlinx.serialization.json.put
 
 /*
  * 플래너 요청 정의 (evergardenapi.yaml 플래너 태그 · PLAN-01 ~ PLAN-11, iOS `PlannerAPI.swift`)
- * 장소 검색 · 상세 · 주변 추천 · AI 순서 정리는 다음 단계에서 화면과 함께 붙여요.
+ * AI 순서 정리는 다음 단계에서 화면과 함께 붙여요.
  *
  * 사용 예:
  *   val page = Api.client.page(PlannerApi.trips(1))
@@ -60,4 +61,22 @@ object PlannerApi {
 
   /** 코스 지도 데이터 (PLAN-10). 거리는 직선 거리 (ADR-043) */
   fun tripRoute(tripId: Long) = ApiRequest.of<TripRoute>(HttpMethod.GET, "/trips/$tripId/route")
+
+  /** 장소 검색 (PLAN-06). 관광공사 장애면 503 TOUR_API_UNAVAILABLE
+   * @param keyword 장소명 부분 일치 (1~50자)
+   * @param regionCode 시/도를 주면 하위 시군구까지 포함
+   * @param contentTypeId 관광지 · 음식점 · 숙박 등 분류
+   */
+  fun searchPlaces(keyword: String?, regionCode: String? = null, contentTypeId: String? = null, page: Int = 1, size: Int = PageSize.DEFAULT) =
+    ApiRequest.page<PlaceSummary>(
+      "/places/search",
+      Query.optional("keyword" to keyword, "regionCode" to regionCode, "contentTypeId" to contentTypeId) + Query.page(page, size),
+    )
+
+  /** 장소 상세 (PLAN-07). 처음 조회할 때 서버가 관광공사에서 받아 저장해서 조금 걸릴 수 있어요 (ADR-061) */
+  fun place(id: Long) = ApiRequest.of<PlaceDetail>(HttpMethod.GET, "/places/$id")
+
+  /** 주변 추천 (PLAN-08). 그날 담긴 장소들 반경 5km, 이미 담은 곳 제외, 가까운 순 (ADR-042) */
+  fun nearbyPlaces(tripId: Long, dayNumber: Int, page: Int = 1, size: Int = PageSize.DEFAULT) =
+    ApiRequest.page<PlaceSummary>("/trips/$tripId/nearby-places", listOf("dayNumber" to dayNumber.toString()) + Query.page(page, size))
 }

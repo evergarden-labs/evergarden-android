@@ -68,6 +68,26 @@ object PlaceCategory {
     "39" -> "음식점"
     else -> null
   }
+
+  /** 검색 화면 분류 칩 (시안: 전체 · 관광지 · 음식점 · 숙박 · 문화시설 …) — contentTypeId가 null이면 전체 */
+  val filters: List<Pair<String, String?>> = listOf(
+    "전체" to null, "관광지" to "12", "음식점" to "39", "숙박" to "32", "문화시설" to "14",
+    "레포츠" to "28", "쇼핑" to "38", "축제·행사" to "15",
+  )
+}
+
+/** 관광공사 글(소개 · 이용시간 · 휴무일 · 전화)에 섞인 HTML 태그를 걷어내요 */
+object TourText {
+  private val entities = listOf("&nbsp;" to " ", "&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&#39;" to "'", "&amp;" to "&")
+
+  fun clean(raw: String?): String? {
+    var text = raw ?: return null
+    text = text.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+    text = text.replace(Regex("<[^>]+>"), "")
+    entities.forEach { (entity, char) -> text = text.replace(entity, char) }
+    text = text.replace(Regex("\n{3,}"), "\n\n")
+    return text.trim().ifEmpty { null }
+  }
 }
 
 /** 직선거리 (ADR-043 — 이동 거리는 직선 거리로 계산) */
