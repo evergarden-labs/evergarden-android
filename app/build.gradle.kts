@@ -118,6 +118,11 @@ dependencies {
   implementation(libs.naver.oauth)
   implementation(libs.play.services.auth)
 
+  // 지도 · 이미지
+  implementation(libs.kakao.map)
+  implementation(libs.coil.compose)
+  implementation(libs.coil.network.okhttp)
+
   // Navigation
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)

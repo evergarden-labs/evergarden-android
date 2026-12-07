@@ -1,30 +1,57 @@
 package com.ysj.evergarden.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.ysj.evergarden.ui.planner.TripCreateScreen
+import com.ysj.evergarden.ui.planner.TripDetailScreen
 import com.ysj.evergarden.ui.tabs.MainTabsScreen
 import kotlinx.serialization.Serializable
 
-/** 화면 주소. 상세 화면이 생기면 여기에 키를 더해요 (예: `data class TripDetail(val tripId: Long) : NavKey`) */
+/** 화면 주소 — 하단 탭 화면 */
 @Serializable
 data object MainTabs : NavKey
 
+/** 일정 상세 (PLAN-03) */
+@Serializable
+data class TripDetailKey(val tripId: Long) : NavKey
+
+/** 새 일정 만들기 (PLAN-01) */
+@Serializable
+data object TripCreateKey : NavKey
+
+/** 화면 어디서나 다음 화면을 쌓거나 뒤로 갈 때 써요 */
+val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
+
 /**
- * 앱의 화면 쌓기. 하단 탭은 [MainTabs] 한 화면 안에서 바뀌고, 상세 화면은 그 위로 쌓여요.
+ * 앱의 화면 쌓기. 하단 탭은 [MainTabs] 한 화면 안에서 바뀌고, 상세 화면은 그 위로 쌓여요 (탭 바가 가려져요).
  * 로그인 · 온보딩 분기는 그 앞의 [com.ysj.evergarden.app.RootScreen]이 해요.
  */
 @Composable
 fun MainNavigation() {
   val backStack = rememberNavBackStack(MainTabs)
 
-  NavDisplay(
-    backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
-    entryProvider = entryProvider {
-      entry<MainTabs> { MainTabsScreen() }
-    },
-  )
+  CompositionLocalProvider(LocalBackStack provides backStack) {
+    NavDisplay(
+      backStack = backStack,
+      onBack = { backStack.removeLastOrNull() },
+      // 화면마다 상태 저장 · 뷰모델을 따로 두고, 화면이 빠지면 같이 정리해요
+      entryDecorators = listOf(
+        rememberSaveableStateHolderNavEntryDecorator(),
+        rememberViewModelStoreNavEntryDecorator(),
+      ),
+      entryProvider = entryProvider {
+        entry<MainTabs> { MainTabsScreen() }
+        entry<TripDetailKey> { key -> TripDetailScreen(key.tripId) }
+        entry<TripCreateKey> { TripCreateScreen() }
+      },
+    )
+  }
 }
