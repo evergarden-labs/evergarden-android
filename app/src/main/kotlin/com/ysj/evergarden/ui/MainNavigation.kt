@@ -11,10 +11,13 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.ysj.evergarden.community.PostSummary
+import com.ysj.evergarden.community.SharedCourseSummary
 import com.ysj.evergarden.planner.PlaceSummary
+import com.ysj.evergarden.ui.community.AuthorProfileScreen
 import com.ysj.evergarden.ui.community.PostComposeScreen
 import com.ysj.evergarden.ui.community.PostDetailScreen
 import com.ysj.evergarden.ui.community.PostEditScreen
+import com.ysj.evergarden.ui.community.SharedCourseScreen
 import com.ysj.evergarden.ui.planner.AutoArrangeScreen
 import com.ysj.evergarden.ui.planner.NearbyPlacesScreen
 import com.ysj.evergarden.ui.planner.PlaceDetailScreen
@@ -52,9 +55,9 @@ data class NearbyPlacesKey(val tripId: Long, val dayNumber: Int) : NavKey
 @Serializable
 data class AutoArrangeKey(val tripId: Long, val dayNumber: Int) : NavKey
 
-/** 게시물 상세 (COMM-03). 피드 요약을 먼저 보여 주고 상세를 받아요 */
+/** 게시물 상세 (COMM-03). 피드 요약을 먼저 보여 주고 상세를 받아요. 프로필에서 열면 [opensAuthor] = false */
 @Serializable
-data class PostDetailKey(val summary: PostSummary) : NavKey
+data class PostDetailKey(val summary: PostSummary, val opensAuthor: Boolean = true) : NavKey
 
 /** 게시물 쓰기 (COMM-04) */
 @Serializable
@@ -63,6 +66,14 @@ data object PostComposeKey : NavKey
 /** 게시물 본문 고치기 (COMM-05) */
 @Serializable
 data class PostEditKey(val postId: Long, val original: String) : NavKey
+
+/** 게시물에 공유된 코스 미리보기 (COMM-03). 내 글이면 가져오기를 숨겨요 */
+@Serializable
+data class SharedCourseKey(val postId: Long, val course: SharedCourseSummary, val authorName: String, val canImport: Boolean) : NavKey
+
+/** 작성자 프로필 (COMM-20) */
+@Serializable
+data class AuthorProfileKey(val userId: Long) : NavKey
 
 /** 화면 어디서나 다음 화면을 쌓거나 뒤로 갈 때 써요 */
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
@@ -92,9 +103,11 @@ fun MainNavigation() {
         entry<PlaceDetailKey> { key -> PlaceDetailScreen(key.summary, key.fromSearch) }
         entry<NearbyPlacesKey> { key -> NearbyPlacesScreen(key.tripId, key.dayNumber) }
         entry<AutoArrangeKey> { key -> AutoArrangeScreen(key.tripId, key.dayNumber) }
-        entry<PostDetailKey> { key -> PostDetailScreen(key.summary) }
+        entry<PostDetailKey> { key -> PostDetailScreen(key.summary, key.opensAuthor) }
         entry<PostComposeKey> { PostComposeScreen() }
         entry<PostEditKey> { key -> PostEditScreen(key.postId, key.original) }
+        entry<SharedCourseKey> { key -> SharedCourseScreen(key.postId, key.course, key.authorName, key.canImport) }
+        entry<AuthorProfileKey> { key -> AuthorProfileScreen(key.userId) }
       },
     )
   }

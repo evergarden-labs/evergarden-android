@@ -71,6 +71,9 @@ import com.ysj.evergarden.designsystem.EGEmptyStateView
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGIcon
+import com.ysj.evergarden.designsystem.EGButton
+import com.ysj.evergarden.designsystem.EGButtonRole
+import com.ysj.evergarden.designsystem.EGButtonSize
 import com.ysj.evergarden.designsystem.EGIconButton
 import com.ysj.evergarden.designsystem.EGMenu
 import com.ysj.evergarden.designsystem.EGMenuItem
@@ -84,6 +87,9 @@ import com.ysj.evergarden.network.ApiErrorCode
 import com.ysj.evergarden.planner.RegionCatalog
 import com.ysj.evergarden.planner.TripFormatting
 import com.ysj.evergarden.ui.LocalBackStack
+import com.ysj.evergarden.ui.AuthorProfileKey
+import com.ysj.evergarden.ui.SharedCourseKey
+import com.ysj.evergarden.community.PostAuthor
 import com.ysj.evergarden.ui.PostEditKey
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -175,6 +181,7 @@ class PostDetailViewModel(val preview: PostSummary) : ViewModel() {
       _messages.send("게시물을 고쳤어요")
     }
     CommunityEvents.takeDetailMessage()?.let { _messages.send(it) }
+    if (CommunityEvents.takeShareGone(postId)) load()
   }
 
   private fun markDeleted() {
@@ -256,11 +263,13 @@ class PostDetailViewModel(val preview: PostSummary) : ViewModel() {
  * 원본이 지워진 공유는 점선 '삭제된 …예요' 카드로 바뀌고 글은 그대로 보여요
  * 그 아래 댓글 · 답글, 맨 아래 입력창
  *
- * 공유 코스 · 아카이브 미리보기와 가져오기, 작성자 프로필은 다음 단계에서 붙여요.
+ * 코스 카드를 누르면 미리보기, 남의 글이면 카드 아래 '내 일정으로 가져오기'.
+ * 글쓴이 줄 · 댓글 사진 · 닉네임을 누르면 작성자 프로필 (프로필에서 연 상세면 안 열어요)
+ * 아카이브 미리보기 · 틀 가져오기는 아카이브 화면을 옮길 때 붙여요.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostDetailScreen(post: PostSummary) {
+fun PostDetailScreen(post: PostSummary, opensAuthor: Boolean = true) {
   val viewModel = viewModel(key = "post-${post.postId}") { PostDetailViewModel(post) }
   val backStack = LocalBackStack.current
   val toast = rememberEGToastState()
@@ -275,6 +284,7 @@ fun PostDetailScreen(post: PostSummary) {
   var askDelete by remember { mutableStateOf(false) }
   var deleteTarget by remember { mutableStateOf<CommentThread.DeleteTarget?>(null) }
   var reporting by remember { mutableStateOf<ReportTarget?>(null) }
+  var importingCourse by remember { mutableStateOf(false) }
 
   val isMine = myUserId != null && (viewModel.detail?.author?.userId ?: post.author.userId) == myUserId
 
@@ -350,7 +360,16 @@ fun PostDetailScreen(post: PostSummary) {
             ) {
               val detail = viewModel.detail
               item(key = "post-body") {
-                PostBody(viewModel, detail, post)
+                PostBody(
+                  viewModel,
+                  detail,
+                  post,
+                  ShareActions(
+                    openAuthor = if (opensAuthor) { author -> backStack.add(AuthorProfileKey(author.userId)) } else null,
+                    openCourse = { d, course -> backStack.add(SharedCourseKey(d.postId, course, d.author.nickname, canImport = !isMine)) },
+                    importCourse = if (isMine) null else { { importingCourse = true } },
+                  ),
+                )
               }
               if (detail != null) {
                 commentItems(
@@ -368,6 +387,7 @@ fun PostDetailScreen(post: PostSummary) {
                       keyboard?.show()
                     },
                     report = { reporting = it },
+                    openAuthor = if (opensAuthor) { author -> backStack.add(AuthorProfileKey(author.userId)) } else null,
                   ),
                 )
               } else {
@@ -412,6 +432,16 @@ fun PostDetailScreen(post: PostSummary) {
     )
   }
 
+  val sharedCourse = viewModel.detail?.sharedCourse
+  if (importingCourse && sharedCourse != null) {
+    CourseImportSheet(
+      viewModel.postId,
+      sharedCourse,
+      onDismiss = { importingCourse = false },
+      onSourceGone = viewModel::retry,
+    )
+  }
+
   reporting?.let { target ->
     ReportSheet(target, onDismiss = { reporting = null }) { toast.show("신고했어요. 운영자가 검토할게요") }
   }
@@ -419,7 +449,7 @@ fun PostDetailScreen(post: PostSummary) {
 
 /** 본문 — 상세가 오기 전에는 피드 요약으로 글만 먼저 */
 @Composable
-private fun PostBody(viewModel: PostDetailViewModel, detail: PostDetail?, preview: PostSummary) {
+private fun PostBody(viewModel: PostDetailViewModel, detail: PostDetail?, preview: PostSummary, actions: ShareActions) {
   val author = detail?.author ?: preview.author
   val regions = detail?.regions ?: preview.regions
   val createdAt = detail?.createdAt ?: preview.createdAt
@@ -431,7 +461,16 @@ private fun PostBody(viewModel: PostDetailViewModel, detail: PostDetail?, previe
   val photos = detail?.photoUrls ?: listOfNotNull(preview.thumbnailUrl)
 
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    AuthorLine(author.profileImageUrl, author.nickname, meta, 40.dp, EGFont.body(15.sp, FontWeight.Bold))
+    val openAuthor = actions.openAuthor
+    AuthorLine(
+      author.profileImageUrl,
+      author.nickname,
+      meta,
+      40.dp,
+      EGFont.body(15.sp, FontWeight.Bold),
+      if (openAuthor == null) Modifier
+      else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "프로필 보기") { openAuthor(author) },
+    )
     if (photos.isNotEmpty()) {
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics {}) {
         photos.forEachIndexed { index, url ->
@@ -456,7 +495,7 @@ private fun PostBody(viewModel: PostDetailViewModel, detail: PostDetail?, previe
       LikeButton(viewModel.likedByMe, viewModel.likeCount, enabled = detail != null, onClick = viewModel::toggleLike)
       Text("댓글 ${detail?.commentCount ?: preview.commentCount}", style = EGFont.body(14.sp), color = EG.textSecondary)
     }
-    if (detail != null) Shares(detail)
+    if (detail != null) Shares(detail, actions)
   }
 }
 
@@ -495,6 +534,15 @@ private fun LikeButton(liked: Boolean, count: Int, enabled: Boolean, onClick: ()
 
 // 공유한 코스 · 아카이브
 
+/** 본문에서 여는 것들 */
+private class ShareActions(
+  /** null이면 글쓴이 줄을 눌러도 아무 일 없어요 (프로필에서 연 상세) */
+  val openAuthor: ((PostAuthor) -> Unit)?,
+  val openCourse: (PostDetail, SharedCourseSummary) -> Unit,
+  /** 내 글이면 null — 가져오기 버튼을 숨겨요 */
+  val importCourse: (() -> Unit)?,
+)
+
 private val CourseTint = Color(0xFFEAF3E0)
 private val CourseLine = Color(0xFFCFE6C6)
 private val ArchiveTint = Color(0xFF8E3B3B)
@@ -502,11 +550,11 @@ private val ArchiveLine = Color(0xFF2E1D12)
 private val ShareSubText = Color(0xFF5E4636)
 
 @Composable
-private fun Shares(post: PostDetail) {
+private fun Shares(post: PostDetail, actions: ShareActions) {
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     if (post.shareType.includesCourse) {
       val course = post.sharedCourse
-      if (course != null && !post.isCourseDeleted) CourseCard(course)
+      if (course != null && !post.isCourseDeleted) CourseCard(course, { actions.openCourse(post, course) }, actions.importCourse)
       else DeletedShareCard(
         "삭제된 여행 코스예요",
         "작성자가 원본 일정을 지워서 볼 수도, 가져올 수도 없어요. 글과 댓글은 그대로 볼 수 있어요.",
@@ -534,24 +582,49 @@ private fun ShareCardFrame(content: @Composable RowScope.() -> Unit) {
   ) { content() }
 }
 
+/** 코스 카드 — 누르면 미리보기, 남의 글이면 아래에 '내 일정으로 가져오기' */
 @Composable
-private fun CourseCard(course: SharedCourseSummary) {
-  ShareCardFrame {
-    ShareThumb(course.thumbnailUrl, R.drawable.ic_map, CourseTint, CourseLine)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      val meta = listOfNotNull(regionText(course.regions), TripFormatting.length(course.startDate, course.endDate), "${course.placeCount}곳")
-        .joinToString(" ") { "· $it" }
-      Text(
-        buildAnnotatedString {
-          withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append("여행 코스 ") }
-          withStyle(SpanStyle(fontSize = 12.sp, color = EG.textSecondary)) { append(meta) }
-        },
-        style = EGFont.body(15.sp),
-        color = EG.textBody,
-      )
-      Text(course.title, style = EGFont.body(13.sp), color = ShareSubText, maxLines = 2)
+private fun CourseCard(course: SharedCourseSummary, onOpen: () -> Unit, onImport: (() -> Unit)?) {
+  val shape = RoundedCornerShape(18.dp)
+  Column(
+    Modifier.fillMaxWidth().background(EG.surface, shape).border(2.dp, EG.outline, shape).padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .clickable(onClickLabel = "코스 미리보기", onClick = onOpen)
+        .semantics(mergeDescendants = true) {},
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) { CourseSummaryRow(course) }
+    if (onImport != null) {
+      EGButton(onImport, Modifier.fillMaxWidth(), role = EGButtonRole.PRIMARY, size = EGButtonSize.SMALL) {
+        EGIcon(R.drawable.ic_download, tint = EG.textTitle, size = 16.dp)
+        Text("내 일정으로 가져오기", modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+      }
     }
   }
+}
+
+@Composable
+private fun RowScope.CourseSummaryRow(course: SharedCourseSummary) {
+  ShareThumb(course.thumbnailUrl, R.drawable.ic_map, CourseTint, CourseLine)
+  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val meta = listOfNotNull(regionText(course.regions), TripFormatting.length(course.startDate, course.endDate), "${course.placeCount}곳")
+      .joinToString(" ") { "· $it" }
+    Text(
+      buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append("여행 코스 ") }
+        withStyle(SpanStyle(fontSize = 12.sp, color = EG.textSecondary)) { append(meta) }
+      },
+      style = EGFont.body(15.sp),
+      color = EG.textBody,
+    )
+    Text(course.title, style = EGFont.body(13.sp), color = ShareSubText, maxLines = 2)
+  }
+  EGIcon(R.drawable.ic_chevron_right, tint = EG.lineDashed, size = 14.dp)
 }
 
 @Composable

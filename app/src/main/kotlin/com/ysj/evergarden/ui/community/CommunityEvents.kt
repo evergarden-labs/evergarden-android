@@ -47,4 +47,11 @@ object CommunityEvents {
   fun messageForDetail(text: String) { detailMessage = text }
 
   fun takeDetailMessage(): String? = detailMessage.also { detailMessage = null }
+
+  /** 미리보기에서 공유 원본이 지워진 걸 알았어요 — 상세로 돌아가면 다시 받아 '삭제된 …' 카드로 */
+  private var shareGone: Long? = null
+
+  fun markShareGone(postId: Long) { shareGone = postId }
+
+  fun takeShareGone(postId: Long): Boolean = (shareGone == postId).also { if (it) shareGone = null }
 }

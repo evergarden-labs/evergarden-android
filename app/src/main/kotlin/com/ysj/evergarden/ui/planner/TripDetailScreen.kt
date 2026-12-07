@@ -428,7 +428,7 @@ private fun StopList(viewModel: TripDetailViewModel, actions: DetailActions) {
 
 /** 앞 장소에서 직선거리 — 점선 위에 빨간 글자 */
 @Composable
-private fun LegDistance(meters: Double) {
+internal fun LegDistance(meters: Double) {
   Text(
     "직선 ${GeoDistance.text(meters)}",
     style = EGFont.body(12.sp, FontWeight.Bold),

@@ -9,6 +9,7 @@ import com.ysj.evergarden.network.ServerDateSerializer
 import com.ysj.evergarden.network.ServerDateTimeSerializer
 import com.ysj.evergarden.planner.BlankAsNullSerializer
 import com.ysj.evergarden.planner.RegionSummary
+import com.ysj.evergarden.planner.TripDetail
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -295,10 +296,50 @@ object CommunityApi {
   fun reportReply(id: Long, body: ReportBody) =
     ApiRequest.of<ReportResult>(HttpMethod.POST, "/replies/$id/reports", body = ApiRequest.body(body))
 
+  // 공유한 코스 미리보기 · 가져오기 (COMM-03 · PLAN-12)
+
+  /** 공유된 코스 미리보기 — 일정 주인이 아니어도 게시물을 거치면 볼 수 있어요. 404 POST_NOT_FOUND · TRIP_NOT_FOUND(원본 지워짐) */
+  fun sharedCourse(postId: Long) = ApiRequest.of<TripDetail>(HttpMethod.GET, "/posts/$postId/course")
+
+  /** 공유 코스를 내 일정으로 복사 — 장소 · 순서 · 메모까지, 일차는 시작일부터 다시 매겨요. 404 POST_NOT_FOUND · TRIP_NOT_FOUND */
+  fun importCourse(postId: Long, body: CourseImportBody) =
+    ApiRequest.of<TripDetail>(HttpMethod.POST, "/posts/$postId/course/import", body = ApiRequest.body(body))
+
+  // 작성자 프로필 (COMM-20)
+
+  /** 닉네임 · 사진 · 공개 게시물 수. 탈퇴 · 차단 회원은 404 USER_NOT_FOUND */
+  fun userProfile(id: Long) = ApiRequest.of<PublicProfile>(HttpMethod.GET, "/users/$id")
+
+  /** 그 사람이 올린 게시물, 최신순 */
+  fun userPosts(id: Long, page: Int, size: Int = PageSize.DEFAULT) =
+    ApiRequest.page<PostSummary>("/users/$id/posts", Query.page(page, size))
+
   /** 내 아카이브 + 함께 만드는 아카이브 (ARCH-03). myRole로 구분 */
   fun myArchives(cursor: String?, size: Int = PageSize.DEFAULT) =
     ApiRequest.cursor<MyArchiveSummary>("/archives", Query.cursor(cursor, size))
 }
+
+/** 공유 코스 가져오기 (PLAN-12). 시작일은 꼭, 제목을 비우면 원본 제목을 써요 */
+@Serializable
+data class CourseImportBody(
+  @Serializable(with = ServerDateSerializer::class) val startDate: LocalDate,
+  val title: String? = null,
+)
+
+/** 시작일에서 원본 일수만큼 — 시트에 '12.19 – 12.20'처럼 미리 보여 줘요 */
+object CourseImport {
+  fun endDate(start: LocalDate, courseStart: LocalDate, courseEnd: LocalDate): LocalDate =
+    start.plusDays(maxOf(0L, java.time.temporal.ChronoUnit.DAYS.between(courseStart, courseEnd)))
+}
+
+/** 남이 보는 프로필 (COMM-20) */
+@Serializable
+data class PublicProfile(
+  val userId: Long,
+  val nickname: String,
+  @Serializable(with = BlankAsNullSerializer::class) val profileImageUrl: String? = null,
+  val postCount: Int = 0,
+)
 
 /** '방금 전' · '5분 전' · '3시간 전' · '어제' · '12월 3일' · '2025년 12월 3일' (iOS `Date.egRelative`) */
 object RelativeTime {
