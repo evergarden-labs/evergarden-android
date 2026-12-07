@@ -25,6 +25,7 @@ import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGType
 import com.ysj.evergarden.designsystem.EverGardenTheme
 import com.ysj.evergarden.designsystem.egPixelBackground
+import com.ysj.evergarden.ui.planner.PlannerListScreen
 
 /**
  * 하단 탭 6칸과 각 탭 화면 (iOS `ContentView.swift`).
@@ -39,7 +40,7 @@ fun MainTabsScreen() {
     when (selected) {
       GardenTab.GARDEN -> PlaceholderTab(GardenTab.GARDEN, "정원", "다녀온 지역에서 식물이 자라는 곳이에요.")
       GardenTab.ARCHIVE -> PlaceholderTab(GardenTab.ARCHIVE, "아카이브", "여행 사진을 책 · 폴라로이드 · 앨범 · 스크랩북으로 남겨요.")
-      GardenTab.PLANNER -> PlaceholderTab(GardenTab.PLANNER, "여행 플래너", "여행지와 날짜를 정하고 장소를 일자별로 담아요.")
+      GardenTab.PLANNER -> PlannerListScreen()
       GardenTab.TIME_CAPSULE -> PlaceholderTab(GardenTab.TIME_CAPSULE, "타임캡슐", "미래의 나나 친구에게 사진과 글을 봉인해요.")
       GardenTab.COMMUNITY -> PlaceholderTab(GardenTab.COMMUNITY, "커뮤니티", "다른 여행자의 코스와 아카이브를 구경하고 가져와요.")
       GardenTab.MY_MENU -> PlaceholderTab(GardenTab.MY_MENU, "마이 메뉴", "내 기록 현황, 알림, 설정을 모아 둔 곳이에요.")

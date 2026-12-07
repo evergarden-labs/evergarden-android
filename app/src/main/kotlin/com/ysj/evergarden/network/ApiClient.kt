@@ -4,7 +4,9 @@ import android.util.Log
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -144,10 +146,18 @@ class ApiClient(
       log?.invoke("🥀 [API] ${httpRequest.method} ${httpRequest.url.encodedPath} → ${error.message}")
       throw ApiError.Network(error)
     }
-    response.use {
-      val text = it.body?.string().orEmpty()
-      log?.invoke("🌱 [API] ${httpRequest.method} ${httpRequest.url.encodedPath} → ${it.code} (${(System.nanoTime() - started) / 1_000_000}ms)")
-      return decode(it.code, text, request)
+    // 본문 읽기 · 해석은 백그라운드에서 — 응답이 크면 메인 스레드에서 소켓을 읽다 앱이 죽어요 (NetworkOnMainThreadException)
+    return withContext(Dispatchers.IO) {
+      response.use {
+        val text = try {
+          it.body?.string().orEmpty()
+        } catch (error: IOException) {
+          log?.invoke("🥀 [API] ${httpRequest.method} ${httpRequest.url.encodedPath} → 본문 읽기 실패 ${error.message}")
+          throw ApiError.Network(error)
+        }
+        log?.invoke("🌱 [API] ${httpRequest.method} ${httpRequest.url.encodedPath} → ${it.code} (${(System.nanoTime() - started) / 1_000_000}ms)")
+        decode(it.code, text, request)
+      }
     }
   }
 
