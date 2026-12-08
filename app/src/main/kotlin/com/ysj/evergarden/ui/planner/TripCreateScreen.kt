@@ -73,10 +73,13 @@ data class TripProblem(val title: String, val message: String)
  * - 만들면 닫히고 바로 그 일정 상세로 들어가요
  */
 @Composable
-fun TripCreateScreen() {
+fun TripCreateScreen(forPlace: Boolean = false) {
   val backStack = LocalBackStack.current
   val scope = rememberCoroutineScope()
-  val suggestions = rememberSaveable(saver = RegionListSaver) { PlannerListViewModel.lastSuggestions }
+  // 장소를 담다가 왔으면 그 장소 지역을 추천해요
+  val suggestions = rememberSaveable(saver = RegionListSaver) {
+    if (forPlace) AddToTripFlow.suggestions else PlannerListViewModel.lastSuggestions
+  }
 
   var title by rememberSaveable { mutableStateOf("") }
   var regions by rememberSaveable(stateSaver = RegionListSaver) { mutableStateOf(emptyList<RegionSummary>()) }
@@ -100,11 +103,17 @@ fun TripCreateScreen() {
     scope.launch {
       try {
         val detail = Api.client.data(PlannerApi.createTrip(TripCreateBody(trimmedTitle, start, end, regions.map { it.code })))
-        PlannerEvents.rememberCreated(detail)
         PlannerEvents.changed()
-        // 이 화면을 닫고 그 자리에 상세를 쌓아요
-        backStack.removeLastOrNull()
-        backStack.add(TripDetailKey(detail.tripId))
+        if (forPlace) {
+          // 담던 화면으로 돌아가 그 여행을 골라 둬요
+          AddToTripFlow.finished(detail)
+          backStack.removeLastOrNull()
+        } else {
+          PlannerEvents.rememberCreated(detail)
+          // 이 화면을 닫고 그 자리에 상세를 쌓아요
+          backStack.removeLastOrNull()
+          backStack.add(TripDetailKey(detail.tripId))
+        }
       } catch (e: ApiError) {
         when (e.code) {
           ApiErrorCode.INVALID_DATE_RANGE -> serverProblem = TripProblem("끝나는 날이 시작일보다 빨라요.", "날짜를 다시 골라 주세요.")

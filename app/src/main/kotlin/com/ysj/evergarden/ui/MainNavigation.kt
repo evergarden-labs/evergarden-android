@@ -16,12 +16,18 @@ import com.ysj.evergarden.capsule.CapsuleReply
 import com.ysj.evergarden.community.PostSummary
 import com.ysj.evergarden.community.SharedArchiveSummary
 import com.ysj.evergarden.community.SharedCourseSummary
+import com.ysj.evergarden.garden.UserGardenObject
 import com.ysj.evergarden.planner.PlaceSummary
+import com.ysj.evergarden.planner.RegionSummary
 import com.ysj.evergarden.ui.archive.ArchiveCreateScreen
 import com.ysj.evergarden.ui.archive.ArchiveDetailScreen
 import com.ysj.evergarden.ui.capsule.TimeCapsuleCreateScreen
 import com.ysj.evergarden.ui.capsule.TimeCapsuleDetailScreen
 import com.ysj.evergarden.ui.community.AuthorProfileScreen
+import com.ysj.evergarden.ui.garden.GardenCollectionScreen
+import com.ysj.evergarden.ui.garden.GardenObjectDetailScreen
+import com.ysj.evergarden.ui.garden.RegionDetailScreen
+import com.ysj.evergarden.ui.garden.TravelMapScreen
 import com.ysj.evergarden.ui.community.SharedArchiveScreen
 import com.ysj.evergarden.ui.community.PostComposeScreen
 import com.ysj.evergarden.ui.community.PostDetailScreen
@@ -60,7 +66,7 @@ data class PlaceSearchKey(val tripId: Long, val dayNumber: Int) : NavKey
 
 /** 장소 상세 (PLAN-07). [fromSearch]면 아래에 '일정에 추가' (장소 검색이 고른 날에 담아요) */
 @Serializable
-data class PlaceDetailKey(val summary: PlaceSummary, val fromSearch: Boolean = false) : NavKey
+data class PlaceDetailKey(val summary: PlaceSummary, val fromSearch: Boolean = false, val allowsAddToTrip: Boolean = false) : NavKey
 
 /** 주변 5km 추천 (PLAN-08) */
 @Serializable
@@ -133,6 +139,26 @@ data class TimeCapsuleDetailKey(val capsuleId: Long) : NavKey
 @Serializable
 data class TimeCapsuleCreateKey(val replyTo: CapsuleReply?) : NavKey
 
+/** 장소를 일정에 담다가 새 여행 만들기 — 만들면 담던 화면으로 돌아가요 */
+@Serializable
+data object TripCreateForPlaceKey : NavKey
+
+/** 여행 지도 · 지역 인증 (MAP-01 · 02) */
+@Serializable
+data object TravelMapKey : NavKey
+
+/** 정원 도감 (GARDEN-01) */
+@Serializable
+data object GardenCollectionKey : NavKey
+
+/** 식물 상세 (GARDEN-01) */
+@Serializable
+data class GardenObjectDetailKey(val plant: UserGardenObject) : NavKey
+
+/** 지역 상세 (MAP-03). 지도에서 넘겨받은 마지막 인증일(epoch 밀리초)은 상세 응답에 없어서 같이 넘겨요 */
+@Serializable
+data class RegionDetailKey(val region: RegionSummary, val lastVisitedAtMillis: Long? = null) : NavKey
+
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
 /**
@@ -156,8 +182,13 @@ fun MainNavigation() {
         entry<MainTabs> { MainTabsScreen() }
         entry<TripDetailKey> { key -> TripDetailScreen(key.tripId) }
         entry<TripCreateKey> { TripCreateScreen() }
+        entry<TripCreateForPlaceKey> { TripCreateScreen(forPlace = true) }
+        entry<TravelMapKey> { TravelMapScreen() }
+        entry<GardenCollectionKey> { GardenCollectionScreen() }
+        entry<GardenObjectDetailKey> { key -> GardenObjectDetailScreen(key.plant) }
+        entry<RegionDetailKey> { key -> RegionDetailScreen(key.region, key.lastVisitedAtMillis) }
         entry<PlaceSearchKey> { key -> PlaceSearchScreen(key.tripId, key.dayNumber) }
-        entry<PlaceDetailKey> { key -> PlaceDetailScreen(key.summary, key.fromSearch) }
+        entry<PlaceDetailKey> { key -> PlaceDetailScreen(key.summary, key.fromSearch, key.allowsAddToTrip) }
         entry<NearbyPlacesKey> { key -> NearbyPlacesScreen(key.tripId, key.dayNumber) }
         entry<AutoArrangeKey> { key -> AutoArrangeScreen(key.tripId, key.dayNumber) }
         entry<PostDetailKey> { key -> PostDetailScreen(key.summary, key.opensAuthor) }

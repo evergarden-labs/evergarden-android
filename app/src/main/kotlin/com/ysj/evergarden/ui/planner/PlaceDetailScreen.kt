@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,15 +97,18 @@ class PlaceDetailViewModel(val summary: PlaceSummary) : ViewModel() {
  * 장소 상세 · PLAN-07 (디자인 캔버스 '3 플래너 › PlaceDetail', iOS `PlaceDetailView.swift`)
  * - 위: 사진 넘겨 보기 · 아래 시트: 분류 · 이름 · 주소 · 이용 정보 · 소개 · 출처
  * - 검색에서 열었으면 아래에 '일정에 추가' (담을 날은 검색 화면과 같이 써요)
+ * - 검색 밖(여행 지도 · 지역 상세)에서 열었으면 아래에 '일정에 담기' → 여행 · 날짜 고르는 시트
  */
 @Composable
-fun PlaceDetailScreen(summary: PlaceSummary, fromSearch: Boolean) {
+fun PlaceDetailScreen(summary: PlaceSummary, fromSearch: Boolean, allowsAddToTrip: Boolean = false) {
   val viewModel = viewModel(key = "place-${summary.placeId}") { PlaceDetailViewModel(summary) }
   val backStack = LocalBackStack.current
   val toast = rememberEGToastState()
   val scope = rememberCoroutineScope()
   // 검색에서 열었을 때만 담기 (검색이 닫혔으면 숨겨요)
   val search = if (fromSearch) PlaceSearchViewModel.active?.takeIf { it.trip != null } else null
+  var addingPlace by remember { mutableStateOf<PlaceSummary?>(null) }
+  val tripBar = search == null && allowsAddToTrip
 
   LaunchedEffect(viewModel) { if (viewModel.detail == null) viewModel.load() }
   LaunchedEffect(Unit) { RegionCatalog.shared.loadIfNeeded() }
@@ -169,6 +173,13 @@ fun PlaceDetailScreen(summary: PlaceSummary, fromSearch: Boolean) {
             }
           }
         }
+      } else if (tripBar) {
+        PlannerBottomBar(Modifier.navigationBarsPadding()) {
+          EGButton({ addingPlace = detail?.summary ?: summary }, Modifier.fillMaxWidth(), size = EGButtonSize.LARGE) {
+            EGIcon(R.drawable.ic_calendar, tint = EG.textTitle, size = 20.dp)
+            Text("일정에 담기", modifier = Modifier.padding(start = 8.dp))
+          }
+        }
       } else {
         Box(Modifier.navigationBarsPadding())
       }
@@ -180,8 +191,10 @@ fun PlaceDetailScreen(summary: PlaceSummary, fromSearch: Boolean) {
       { backStack.removeLastOrNull() },
       Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
     )
-    EGToastHost(toast, bottomInset = if (search != null) 100.dp else 24.dp)
+    EGToastHost(toast, bottomInset = if (search != null || tripBar) 100.dp else 24.dp)
   }
+
+  if (tripBar) AddToTripHost(addingPlace, { addingPlace = it }) { toast.show(it) }
 }
 
 private val HERO_HEIGHT = 300.dp
