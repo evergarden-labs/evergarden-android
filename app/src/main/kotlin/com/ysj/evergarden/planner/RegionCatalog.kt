@@ -77,6 +77,12 @@ class RegionCatalog(items: List<RegionListItem> = emptyList()) {
     return "${shortName(parent.name)} ${region.name}"
   }
 
+  /** 시군구가 속한 시/도 (목록을 아직 못 받았거나 시/도면 null) */
+  fun parent(of: RegionSummary): RegionSummary? {
+    if (of.level != RegionSummary.Level.SIGUNGU) return null
+    return byCode[of.code]?.parentCode?.let { byCode[it] }?.summary
+  }
+
   // 찾기
 
   /** 이름으로 찾기. 띄어쓰기는 무시하고 "제주 제주" · "경남 통영" · "해운대"처럼 찾을 수 있어요. 시/도가 먼저, 이름이 검색어로 시작하는 것이 먼저 */
