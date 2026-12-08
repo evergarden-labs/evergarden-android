@@ -41,6 +41,8 @@ Android Studio로 이 폴더를 열고 ▶︎ 를 누르면 돼요. 명령줄로
 | debug | 로컬 백엔드 `http://10.0.2.2:8080` (에뮬레이터에서 맥의 localhost) |
 | release | 운영 `https://evergarden-api.space` |
 
+출시 빌드 서명 · Play Console 내부 테스트 올리기는 [docs/release.md](docs/release.md)를 봐요.
+
 디버그 빌드로 운영 서버에 붙어 보려면:
 
 ```bash
