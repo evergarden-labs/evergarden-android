@@ -203,7 +203,12 @@ class PostDetailViewModel(val preview: PostSummary) : ViewModel() {
     viewModelScope.launch {
       try {
         val result = Api.client.data(if (wasLiked) CommunityApi.unlikePost(postId) else CommunityApi.likePost(postId))
-        detail?.let { show(it.copy(likeCount = result.likeCount, likedByMe = result.likedByMe)) }
+        // 화면은 먼저 바꿔 둬서 show()로는 '바뀜'이 안 잡혀요 — 피드 · 좋아요 목록에 직접 알려요
+        detail?.let {
+          val confirmed = it.copy(likeCount = result.likeCount, likedByMe = result.likedByMe)
+          detail = confirmed
+          CommunityEvents.updated(confirmed.summary)
+        }
       } catch (e: ApiError) {
         when (e.code) {
           // 다른 기기에서 이미 바뀐 상태 — 숫자까지 맞추려고 다시 받아요
