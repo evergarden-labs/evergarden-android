@@ -92,9 +92,40 @@ enum class ArchiveSticker(val key: String, val label: String, @DrawableRes val i
   FLAG_GREEN("flag_green", "깃발 초록", R.drawable.flag_green),
   FLAG_BLUE("flag_blue", "깃발 파랑", R.drawable.flag_blue);
 
+  /** 그림 원래 크기(dp) — 처음 붙일 때 이 비율로 놓아요 */
+  val naturalWidth: Float
+    get() = when (this) {
+      HEART, STAR, FLOWER, FLAG_RED, FLAG_YELLOW, FLAG_GREEN, FLAG_BLUE -> 21f
+      LEAF -> 15f
+    }
+  val naturalHeight: Float
+    get() = when (this) {
+      HEART, STAR -> 18f
+      FLOWER, LEAF -> 15f
+      FLAG_RED, FLAG_YELLOW, FLAG_GREEN, FLAG_BLUE -> 12f
+    }
+
   companion object {
     fun of(key: String) = entries.firstOrNull { it.key == key }
   }
+}
+
+/** 스티커 크기 — 디자인에서 긴 변 34dp(쪽 폭 362 기준)로 붙여요 */
+object ArchiveStickerSize {
+  const val INITIAL_SIDE = 34.0
+  /** 긴 변이 쪽 폭에서 차지하는 비율 최소 · 최대 */
+  const val MIN_SIDE = 0.05
+  const val MAX_SIDE = 0.5
+
+  /** 지금 쪽 가운데, 그림 비율 그대로 */
+  fun initialLayout(sticker: ArchiveSticker, page: Int): ArchiveLayout {
+    val longest = maxOf(sticker.naturalWidth, sticker.naturalHeight).toDouble()
+    val width = INITIAL_SIDE * sticker.naturalWidth / longest / ArchivePaging.DESIGN_WIDTH
+    val height = INITIAL_SIDE * sticker.naturalHeight / longest / (ArchivePaging.DESIGN_WIDTH / ArchivePaging.PAGE_ASPECT)
+    return ArchiveLayout(rounded(0.5 - width / 2), rounded(0.5 - height / 2), rounded(width), rounded(height), 0.0, page)
+  }
+
+  fun rounded(value: Double) = Math.round(value * 1000) / 1000.0
 }
 
 /** 테마가 알아서 붙이는 소품 (서버 저장 없음) */

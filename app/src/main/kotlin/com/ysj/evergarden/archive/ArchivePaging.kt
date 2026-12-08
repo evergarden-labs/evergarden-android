@@ -79,6 +79,30 @@ object ArchiveSlots {
   fun placed(item: ArchiveItem, indexInPage: Int, theme: ArchiveTheme): ArchiveLayout =
     if (isServerDefault(item.layout)) slot(theme, indexInPage) else item.layout
 
+  /** 읽는 순서대로 테마 장수 · 디자인 자리에 다시 채워요 (책 · 앨범 순서 바꾸기, 자동 배치, 테마 바꾸기) */
+  fun repacked(list: List<ArchiveItem>, theme: ArchiveTheme): List<ArchiveItem> {
+    val per = ArchivePaging.perPage(theme)
+    return list.mapIndexed { index, item ->
+      item.copy(
+        layout = slot(theme, index % per).copy(page = minOf(index / per, ArchiveLayoutLimit.MAX_PAGE)),
+        sortOrder = index + 1,
+      )
+    }
+  }
+
+  /** 새로 담을 [count]장의 쪽 · 자리 — 사진이 있는 마지막 쪽의 빈자리부터 이어서 */
+  fun newLayouts(count: Int, theme: ArchiveTheme, pages: List<ArchivePage>): List<ArchiveLayout> {
+    val per = ArchivePaging.perPage(theme)
+    val lastWithItems = pages.lastOrNull { it.items.isNotEmpty() }
+    var page = lastWithItems?.index ?: 0
+    var used = lastWithItems?.items?.size ?: 0
+    if (used >= per) { page += 1; used = 0 }
+    return (0 until count).map { offset ->
+      val position = used + offset
+      slot(theme, position % per).copy(page = minOf(page + position / per, ArchiveLayoutLimit.MAX_PAGE))
+    }
+  }
+
   /** 테마의 n번째 자리 (쪽 번호 없음) */
   fun slot(theme: ArchiveTheme, index: Int): ArchiveLayout {
     val slots = when (theme) {

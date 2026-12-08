@@ -199,7 +199,7 @@ private fun Request.withBearer(token: String?): Request =
   else newBuilder().header("Authorization", "Bearer $token").build()
 
 /** OkHttp 호출을 코루틴으로. 화면을 떠나 코루틴이 취소되면 요청도 끊어요. */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
   continuation.invokeOnCancellation { runCatching { cancel() } }
   enqueue(object : Callback {
     override fun onResponse(call: Call, response: Response) {

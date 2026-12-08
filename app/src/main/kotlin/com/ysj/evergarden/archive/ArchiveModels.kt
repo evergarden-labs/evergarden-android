@@ -9,6 +9,8 @@ import com.ysj.evergarden.network.ServerDateTimeSerializer
 import com.ysj.evergarden.planner.BlankAsNullSerializer
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /*
@@ -57,6 +59,10 @@ enum class CollaboratorStatus { INVITED, JOINED, LEFT }
 @Serializable
 enum class MediaType { IMAGE, VIDEO }
 
+/** 올리기 전 PENDING → 끝 알리면 READY */
+@Serializable
+enum class MediaStatus { PENDING, READY }
+
 /** 아카이브에 담긴 사진 · 영상 파일 */
 @Serializable
 data class Media(
@@ -71,6 +77,7 @@ data class Media(
   val durationMs: Int? = null,
   /** EXIF 촬영 시각 (없으면 null) */
   @Serializable(with = ServerDateTimeSerializer::class) val takenAt: Instant? = null,
+  val status: MediaStatus? = null,
 ) {
   /** 목록 · 작은 칸에 쓸 주소 */
   val previewUrl get() = thumbnailUrl ?: url
@@ -84,14 +91,16 @@ data class Media(
  * 테마 캔버스 위 배치. rotation은 시계 방향(도)
  * - page: 놓인 쪽(0부터, 최대 99 · ADR-076). 서버는 늘 보내요
  * - x · width는 그 쪽 폭에 대한 비율, y · height는 그 쪽 높이에 대한 비율(0 ~ 1)
+ * - rotation은 0이어도 늘 보내요 — 서버는 double이라 빠지면 400으로 거절해요
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ArchiveLayout(
   val x: Double,
   val y: Double,
   val width: Double,
   val height: Double,
-  val rotation: Double = 0.0,
+  @EncodeDefault val rotation: Double = 0.0,
   val page: Int? = null,
 )
 
@@ -211,6 +220,95 @@ data class ArchiveCreateBody(
   val tripId: Long? = null,
 )
 
+/** PATCH /archives/{id}. 보낸 필드만 바뀌어요. theme을 보낼 땐 designKey도 함께 (ADR-071) */
+@Serializable
+data class ArchiveUpdateBody(val title: String? = null, val theme: ArchiveTheme? = null, val designKey: String? = null)
+
+/** POST /archives/{id}/items — 1 ~ 20개. 앱은 테마 장수에 맞춘 쪽 · 자리를 보내요 ([ArchiveSlots.newLayouts]) */
+@Serializable
+data class ArchiveItemsAddBody(val items: List<Item>) {
+  @Serializable
+  data class Item(val mediaId: Long, val layout: ArchiveLayout? = null, val caption: String? = null)
+}
+
+/**
+ * PATCH /archives/{id}/items/{itemId}. 보낸 필드만 바뀌어요.
+ * 캡션 지우기는 **빈 문자열**로 보내요 — 서버는 null을 '안 보냄'으로 처리해요 (iOS와 같음)
+ */
+@Serializable
+data class ArchiveItemUpdateBody(val sortOrder: Int? = null, val layout: ArchiveLayout? = null, val caption: String? = null)
+
+/** PUT /archives/{id}/items/layout — 아카이브의 **모든** 항목을 보내야 해요 (부분 전송 거부) */
+@Serializable
+data class ArchiveLayoutBody(val items: List<Item>) {
+  @Serializable
+  data class Item(val itemId: Long, val sortOrder: Int, val layout: ArchiveLayout)
+
+  companion object {
+    fun of(items: List<ArchiveItem>) = ArchiveLayoutBody(items.map { Item(it.itemId, it.sortOrder, it.layout) })
+  }
+}
+
+/** 스티커 붙이기. rotation −180 ~ 180 */
+@Serializable
+data class ArchiveDecorationCreateBody(val stickerKey: String, val layout: ArchiveLayout)
+
+@Serializable
+data class ArchiveDecorationUpdateBody(val layout: ArchiveLayout? = null, val zOrder: Int? = null)
+
+@Serializable
+data class ArchiveCoverBody(val itemId: Long)
+
+@Serializable
+data class ArchiveTripLinkBody(val tripId: Long)
+
+// 미디어 (MEDIA-01)
+
+/** 올릴 파일 한 개. 영상이면 width · height · durationMs 필수 (ADR-052) */
+@Serializable
+data class MediaUploadFile(
+  val fileName: String,
+  /** image/jpeg · image/png · image/heic · image/webp · video/mp4 · video/quicktime */
+  val contentType: String,
+  val sizeBytes: Long,
+  val width: Int? = null,
+  val height: Int? = null,
+  val durationMs: Int? = null,
+)
+
+@Serializable
+data class MediaUploadUrlsBody(val files: List<MediaUploadFile>)
+
+/** 보낸 순서 그대로 와요. uploadUrl로 파일을 직접 PUT */
+@Serializable
+data class MediaUploadTicket(val mediaId: Long, val uploadUrl: String)
+
+@Serializable
+data class MediaCompleteBody(val mediaIds: List<Long>)
+
+/** 400 MEDIA_UPLOAD_INCOMPLETE 의 details — 스토리지에 아직 안 올라온 항목 */
+@Serializable
+data class IncompleteMedia(val mediaIds: List<Long> = emptyList())
+
+/** 미디어 제한 (서버 검증과 같음) */
+object MediaLimit {
+  const val IMAGE_BYTES = 10L * 1024 * 1024
+  const val VIDEO_BYTES = 200L * 1024 * 1024
+  /** 한 번에 주소를 받을 · 완료할 · 담을 수 있는 개수 */
+  const val BATCH = 20
+}
+
+/** 서버 검증 범위 (ADR-076 · ADR-029) */
+object ArchiveLayoutLimit {
+  const val MAX_PAGE = 99
+  const val CAPTION = 300
+  /** 자유 배치에서 사진 폭(쪽 폭 대비) 최소 · 최대 */
+  const val MIN_WIDTH = 0.15
+  const val MAX_WIDTH = 0.9
+  /** 한 아카이브에 붙일 수 있는 스티커 수 */
+  const val MAX_STICKERS = 100
+}
+
 /** 공유 아카이브 틀 가져오기 (ARCH-16). 내 아카이브 이름 (1~60자) */
 @Serializable
 data class ArchiveImportBody(val title: String)
@@ -240,6 +338,59 @@ object ArchiveApi {
 
   /** 상세 (ARCH-05). 403 NOT_RESOURCE_OWNER(참여자 아님) · 404 ARCHIVE_NOT_FOUND */
   fun archive(id: Long) = ApiRequest.of<ArchiveDetail>(HttpMethod.GET, "/archives/$id")
+
+  /** 이름 · 테마 · 디자인 바꾸기. 409 COLLABORATION_CLOSED */
+  fun update(id: Long, body: ArchiveUpdateBody) =
+    ApiRequest.of<ArchiveDetail>(HttpMethod.PATCH, "/archives/$id", body = ApiRequest.body(body))
+
+  /** 삭제 — 만든 사람만 */
+  fun delete(id: Long) = ApiRequest.execute(HttpMethod.DELETE, "/archives/$id")
+
+  /** 배치 한꺼번에 저장. **모든** 항목을 보내야 해요 */
+  fun saveLayout(id: Long, items: List<ArchiveItem>) =
+    ApiRequest.of<ArchiveDetail>(HttpMethod.PUT, "/archives/$id/items/layout", body = ApiRequest.body(ArchiveLayoutBody.of(items)))
+
+  /** 대표 사진 (ARCH-08). 영상은 안 돼요 (400) */
+  fun setCover(id: Long, itemId: Long) =
+    ApiRequest.of<ArchiveDetail>(HttpMethod.PUT, "/archives/$id/cover", body = ApiRequest.body(ArchiveCoverBody(itemId)))
+
+  /** 여행 연결. 409 TRIP_ARCHIVE_ALREADY_LINKED */
+  fun linkTrip(id: Long, tripId: Long) =
+    ApiRequest.of<ArchiveDetail>(HttpMethod.PUT, "/archives/$id/trip", body = ApiRequest.body(ArchiveTripLinkBody(tripId)))
+
+  fun unlinkTrip(id: Long) = ApiRequest.of<ArchiveDetail>(HttpMethod.DELETE, "/archives/$id/trip")
+
+  /** 담기 (ARCH-06). 1 ~ 20개, READY인 미디어만. 404 MEDIA_NOT_FOUND */
+  fun addItems(id: Long, items: List<ArchiveItemsAddBody.Item>) =
+    ApiRequest.of<List<ArchiveItem>>(HttpMethod.POST, "/archives/$id/items", body = ApiRequest.body(ArchiveItemsAddBody(items)))
+
+  /** 한 건 바꾸기 — 순서 · 배치 · 캡션 */
+  fun updateItem(id: Long, itemId: Long, body: ArchiveItemUpdateBody) =
+    ApiRequest.of<ArchiveItem>(HttpMethod.PATCH, "/archives/$id/items/$itemId", body = ApiRequest.body(body))
+
+  /** 빼기 (미디어 파일은 남아요) */
+  fun removeItem(id: Long, itemId: Long) = ApiRequest.execute(HttpMethod.DELETE, "/archives/$id/items/$itemId")
+
+  /** 스티커 붙이기 (ARCH-19) */
+  fun addDecoration(id: Long, stickerKey: String, layout: ArchiveLayout) =
+    ApiRequest.of<ArchiveDecoration>(
+      HttpMethod.POST, "/archives/$id/decorations", body = ApiRequest.body(ArchiveDecorationCreateBody(stickerKey, layout)),
+    )
+
+  /** 옮기기 · 돌리기 · 앞뒤 순서 (ARCH-20) */
+  fun updateDecoration(id: Long, decorationId: Long, body: ArchiveDecorationUpdateBody) =
+    ApiRequest.of<ArchiveDecoration>(HttpMethod.PATCH, "/archives/$id/decorations/$decorationId", body = ApiRequest.body(body))
+
+  fun removeDecoration(id: Long, decorationId: Long) =
+    ApiRequest.execute(HttpMethod.DELETE, "/archives/$id/decorations/$decorationId")
+
+  /** 올릴 주소 받기 (MEDIA-01). 1 ~ 20개, 보낸 순서대로. 400 INVALID_MEDIA_FORMAT · MEDIA_TOO_LARGE */
+  fun mediaUploadUrls(files: List<MediaUploadFile>) =
+    ApiRequest.of<List<MediaUploadTicket>>(HttpMethod.POST, "/media/upload-urls", body = ApiRequest.body(MediaUploadUrlsBody(files)))
+
+  /** 올리기 끝 알리기 → READY. 400 MEDIA_UPLOAD_INCOMPLETE (details: IncompleteMedia) */
+  fun completeMedia(mediaIds: List<Long>) =
+    ApiRequest.of<List<Media>>(HttpMethod.POST, "/media/complete", body = ApiRequest.body(MediaCompleteBody(mediaIds)))
 
   /** 공유된 아카이브 미리보기 (COMM-03). 404 POST_NOT_FOUND · ARCHIVE_NOT_FOUND(원본 지워짐) */
   fun sharedArchive(postId: Long) = ApiRequest.of<SharedArchivePreview>(HttpMethod.GET, "/posts/$postId/archive")
