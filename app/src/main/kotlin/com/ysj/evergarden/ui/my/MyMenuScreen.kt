@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -78,6 +80,11 @@ import com.ysj.evergarden.network.ApiError
 import com.ysj.evergarden.ui.LikedPostsKey
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.MyPostsKey
+import com.ysj.evergarden.ui.NotificationListKey
+import com.ysj.evergarden.ui.NotificationSettingsKey
+import com.ysj.evergarden.notification.NotificationApi
+import com.ysj.evergarden.notification.UnreadNotifications
+import androidx.compose.runtime.collectAsState
 import com.ysj.evergarden.ui.ProfileEditKey
 import com.ysj.evergarden.ui.WithdrawKey
 import com.ysj.evergarden.ui.community.ProfileImage
@@ -156,9 +163,8 @@ private val GardenBar = Color(0xFF8CC47E)
  * 마이페이지 (MY-01) — 디자인 캔버스 '마이페이지' (iOS `MyPageView.swift`)
  * 위: 정원 그림 → 프로필(사진 · 닉네임 · 로그인 방식 · 프로필 수정)
  * 가운데: 기록 현황 카드 4개 (기록 · 정원 · 커뮤니티 · 타임캡슐). 타임캡슐 카드는 타임캡슐 탭으로
- * 아래: 메뉴 (내 게시물 · 좋아요한 게시물 · 로그아웃 · 회원 탈퇴)
- *
- * 종(알림) 버튼 · 알림 설정은 알림 단계에서 붙여요
+ * 오른쪽 위: 종 버튼 (알림 · 안 읽은 개수)
+ * 아래: 메뉴 (내 게시물 · 좋아요한 게시물 · 알림 설정 · 로그아웃 · 회원 탈퇴)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -194,7 +200,7 @@ private fun MyMenuPage(profile: MyProfile, viewModel: MyMenuViewModel, onCapsule
   val signInLabel = AppSession.signInLabel
 
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-    Header()
+    Header(onBell = { backStack.add(NotificationListKey) })
     ProfileRow(
       profile,
       signInLabel,
@@ -206,6 +212,8 @@ private fun MyMenuPage(profile: MyProfile, viewModel: MyMenuViewModel, onCapsule
       MenuRow("내 게시물") { backStack.add(MyPostsKey) }
       HorizontalDivider(thickness = 1.dp, color = Divider)
       MenuRow("좋아요한 게시물") { backStack.add(LikedPostsKey) }
+      HorizontalDivider(thickness = 1.dp, color = Divider)
+      MenuRow("알림 설정") { backStack.add(NotificationSettingsKey) }
       HorizontalDivider(thickness = 1.dp, color = Divider)
       MenuRow("로그아웃", isLoading = viewModel.isSigningOut, showsChevron = false, enabled = !viewModel.isSigningOut) {
         viewModel.signOut()
@@ -229,7 +237,7 @@ private fun Modifier.pullUp(amount: Dp) = layout { measurable, constraints ->
 // 위: 정원 그림
 
 @Composable
-private fun Header() {
+private fun Header(onBell: () -> Unit) {
   Box(Modifier.fillMaxWidth().height(190.dp)) {
     Image(
       bitmap = ImageBitmap.imageResource(R.drawable.mypage_header),
@@ -245,6 +253,51 @@ private fun Header() {
         .height(64.dp)
         .background(Brush.verticalGradient(listOf(EG.background.copy(alpha = 0f), EG.background))),
     )
+    BellButton(onBell, Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 16.dp))
+  }
+}
+
+/** 종 버튼 — 알림으로. 안 읽은 알림이 있으면 오른쪽 위 빨간 숫자 */
+@Composable
+private fun BellButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+  val unread by UnreadNotifications.count.collectAsState()
+  val badge = NotificationApi.badgeText(unread)
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  Box(modifier) {
+    Box(Modifier.matchParentSize().padding(top = 3.dp).background(EG.outline, CircleShape))
+    Box(
+      Modifier
+        .padding(bottom = 3.dp)
+        .offset(y = if (pressed) 3.dp else 0.dp)
+        .size(44.dp)
+        .clip(CircleShape)
+        .background(EG.surface)
+        .border(2.dp, EG.outline, CircleShape)
+        .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+        .semantics {
+          contentDescription = if (badge != null) "알림, 안 읽은 알림 ${badge}개" else "알림"
+        },
+      contentAlignment = Alignment.Center,
+    ) {
+      EGIcon(R.drawable.ic_bell, tint = EG.textBody, size = 21.dp)
+    }
+    if (badge != null) {
+      Text(
+        badge,
+        style = EGFont.body(11.sp, FontWeight.Bold),
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+          .align(Alignment.TopEnd)
+          .offset(x = 4.dp, y = (-4).dp)
+          .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+          .background(EG.badge, CircleShape)
+          .border(2.dp, EG.surface, CircleShape)
+          .padding(horizontal = 5.dp, vertical = 2.dp)
+          .clearAndSetSemantics {},
+      )
+    }
   }
 }
 

@@ -28,6 +28,8 @@ import com.ysj.evergarden.ui.my.LikedPostsScreen
 import com.ysj.evergarden.ui.my.MyPostsScreen
 import com.ysj.evergarden.ui.my.ProfileEditScreen
 import com.ysj.evergarden.ui.my.WithdrawScreen
+import com.ysj.evergarden.ui.notification.NotificationListScreen
+import com.ysj.evergarden.ui.notification.NotificationSettingsScreen
 import com.ysj.evergarden.ui.planner.AutoArrangeScreen
 import com.ysj.evergarden.ui.planner.NearbyPlacesScreen
 import com.ysj.evergarden.ui.planner.PlaceDetailScreen
@@ -112,6 +114,14 @@ data object LikedPostsKey : NavKey
 @Serializable
 data class WithdrawKey(val profile: MyProfile) : NavKey
 
+/** 알림 (NOTI-01) */
+@Serializable
+data object NotificationListKey : NavKey
+
+/** 알림 설정 (NOTI-03) */
+@Serializable
+data object NotificationSettingsKey : NavKey
+
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
 /**
@@ -151,6 +161,8 @@ fun MainNavigation() {
         entry<MyPostsKey> { MyPostsScreen() }
         entry<LikedPostsKey> { LikedPostsScreen() }
         entry<WithdrawKey> { key -> WithdrawScreen(key.profile) }
+        entry<NotificationListKey> { NotificationListScreen() }
+        entry<NotificationSettingsKey> { NotificationSettingsScreen() }
       },
     )
   }

@@ -10,6 +10,7 @@ import com.ysj.evergarden.network.Api
 import com.ysj.evergarden.network.ApiError
 import com.ysj.evergarden.network.ServerError
 import com.ysj.evergarden.network.auth.AuthEvent
+import com.ysj.evergarden.notification.UnreadNotifications
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -130,6 +131,7 @@ object AppSession {
   suspend fun signOut() {
     AuthService.signOut()
     _profile.value = null
+    UnreadNotifications.clear()
     _phase.value = Phase.SignedOut
   }
 
@@ -137,6 +139,7 @@ object AppSession {
   suspend fun withdraw() {
     AuthService.withdraw()
     _profile.value = null
+    UnreadNotifications.clear()
     _phase.value = Phase.SignedOut
   }
 
@@ -145,11 +148,13 @@ object AppSession {
   private fun handleSessionExpired() {
     if (_phase.value !is Phase.SignedIn) return
     _profile.value = null
+    UnreadNotifications.clear()
     _phase.value = Phase.Notice(AccountNotice.SessionExpired)
   }
 
   private fun handleAccountRestricted(error: ServerError) {
     _profile.value = null
+    UnreadNotifications.clear()
     // 쓰는 도중 탈퇴 상태가 됐다면 마지막으로 로그인한 제공자로 복구를 권해요
     val provider = AuthService.lastProvider ?: SocialProvider.KAKAO
     _phase.value = AccountNotice.from(error, provider)?.let { Phase.Notice(it) } ?: Phase.SignedOut
