@@ -73,9 +73,20 @@ android {
       // 운영 서버. Caddy가 https를 붙인 도메인 (iOS APIConfig.production과 같음)
       buildConfigField("String", "API_HOST", "\"https://evergarden-api.space\"")
       if (hasUploadKey) signingConfig = signingConfigs.getByName("upload")
-      // 첫 내부 테스트는 줄이기(R8) 없이 — 소셜 로그인 SDK · 직렬화 규칙을 확인한 뒤 켜요
-      isMinifyEnabled = false
+      // 코드 줄이기(R8) · 안 쓰는 리소스 빼기. 규칙은 proguard-rules.pro
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+    // R8을 켠 출시용 빌드를 에뮬레이터에서 미리 확인하는 용도. 출시용과 똑같이 줄이고 이름을 바꾸되,
+    // 디버그 키로 서명하고 로컬 서버를 본다 — 디버그 앱 위에 덮어 설치해도 로그인이 그대로 남는다.
+    //   ./gradlew installR8Check
+    create("r8Check") {
+      initWith(getByName("release"))
+      val host = (project.findProperty("egApiHost") as String?) ?: "http://10.0.2.2:8080"
+      buildConfigField("String", "API_HOST", "\"$host\"")
+      signingConfig = signingConfigs.getByName("debug")
+      matchingFallbacks += "release"
     }
   }
   compileOptions {
