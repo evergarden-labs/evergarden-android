@@ -19,6 +19,19 @@ val localProperties = Properties().apply {
 }
 fun secret(name: String): String = (localProperties.getProperty(name) ?: "").trim()
 
+/**
+ * 출시 서명 (Play 업로드 키) — 저장소에 올리지 않는 keystore.properties에서 읽어요.
+ *   storeFile=/절대/경로/evergarden-upload.jks
+ *   storePassword=...
+ *   keyAlias=upload
+ *   keyPassword=...
+ * 파일이 없으면 서명 없이 빌드돼요 (Play Console엔 못 올림). 만드는 방법은 docs/release.md
+ */
+val keystoreProperties = Properties().apply {
+  rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val hasUploadKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+
 android {
   namespace = "com.ysj.evergarden"
   compileSdk = 36
@@ -26,7 +39,8 @@ android {
     applicationId = "com.ysj.evergarden"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
+    // Play Console에 올릴 때마다 versionCode를 1씩 올려야 해요. 한 번만 바꾸려면 -PegVersionCode=2
+    versionCode = (project.findProperty("egVersionCode") as String?)?.toInt() ?: 1
     versionName = "1.0"
 
     val kakaoKey = secret("KAKAO_NATIVE_APP_KEY")
@@ -35,6 +49,17 @@ android {
     buildConfigField("String", "NAVER_CLIENT_SECRET", "\"${secret("NAVER_CLIENT_SECRET")}\"")
     // 카카오톡에서 로그인하고 돌아올 주소 kakao{네이티브 앱 키}://oauth — 키가 없으면 아무도 안 쓰는 값으로
     manifestPlaceholders["kakaoScheme"] = if (kakaoKey.isEmpty()) "kakao-not-configured" else "kakao$kakaoKey"
+  }
+
+  signingConfigs {
+    if (hasUploadKey) {
+      create("upload") {
+        storeFile = file(keystoreProperties.getProperty("storeFile"))
+        storePassword = keystoreProperties.getProperty("storePassword")
+        keyAlias = keystoreProperties.getProperty("keyAlias")
+        keyPassword = keystoreProperties.getProperty("keyPassword")
+      }
+    }
   }
 
   buildTypes {
@@ -47,6 +72,8 @@ android {
     release {
       // 운영 서버. Caddy가 https를 붙인 도메인 (iOS APIConfig.production과 같음)
       buildConfigField("String", "API_HOST", "\"https://evergarden-api.space\"")
+      if (hasUploadKey) signingConfig = signingConfigs.getByName("upload")
+      // 첫 내부 테스트는 줄이기(R8) 없이 — 소셜 로그인 SDK · 직렬화 규칙을 확인한 뒤 켜요
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }

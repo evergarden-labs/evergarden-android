@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+# 출시 서명 키 · 비밀번호 (절대 올리지 않아요)
+keystore.properties
+*.jks
+*.keystore
