@@ -324,7 +324,7 @@ private fun noticeContent(notice: AccountNotice): NoticeContent = when (notice) 
     title = "복구 기간이 지났어요",
     subtitle = "탈퇴 후 30일이 지나\n이 계정은 더 이상 쓸 수 없어요.",
     note = NoticeNote(
-      "이 소셜 계정으로는 다시 로그인할 수 없어요. 다른 소셜 계정으로 새로 시작할 수 있어요. 예전 정원과 기록은 이어지지 않아요.",
+      "남아 있던 기록은 오늘 밤 모두 지워져요. 내일부터는 같은 소셜 계정으로 새로 시작할 수 있지만, 예전 정원과 기록은 이어지지 않아요.",
       isWarning = true,
     ),
     secondaryTitle = "로그인 화면으로",
