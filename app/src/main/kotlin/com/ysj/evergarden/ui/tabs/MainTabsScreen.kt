@@ -21,6 +21,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ysj.evergarden.notification.NotificationApi
 import com.ysj.evergarden.notification.UnreadNotifications
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import com.ysj.evergarden.capsule.CapsuleUnlockWatcher
+import com.ysj.evergarden.designsystem.EGToastHost
+import com.ysj.evergarden.designsystem.rememberEGToastState
+import com.ysj.evergarden.ui.LocalBackStack
+import com.ysj.evergarden.ui.capsule.TimeCapsuleListScreen
+import com.ysj.evergarden.ui.capsule.openCapsuleDetail
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,9 +65,22 @@ fun MainTabsScreen() {
   }
 
   // 탭 화면이 보일 때마다 (앱이 다시 앞으로 오거나 쌓인 화면에서 돌아올 때) 안 읽은 알림 개수를 새로 받아요
+  // 지금 자리에서 열린 위치 캡슐이 있으면 알려 줘요 (서버가 알림도 만들어요, 5분에 한 번까지)
   val scope = rememberCoroutineScope()
+  val context = LocalContext.current
+  val backStack = LocalBackStack.current
+  val toast = rememberEGToastState()
   LifecycleResumeEffect(Unit) {
-    val job = scope.launch { UnreadNotifications.refresh() }
+    val job = scope.launch {
+      UnreadNotifications.refresh()
+      val unlocked = CapsuleUnlockWatcher.checkNearby(context)
+      val first = unlocked.firstOrNull() ?: return@launch
+      UnreadNotifications.refresh()
+      val message = if (unlocked.size == 1) "'${first.title}' 캡슐을 열 수 있어요" else "캡슐 ${unlocked.size}개를 열 수 있어요"
+      toast.show(message, actionTitle = "보러 가기", durationMillis = 5_000) {
+        if (unlocked.size == 1) openCapsuleDetail(backStack, first.capsuleId) else selected = GardenTab.TIME_CAPSULE
+      }
+    }
     onPauseOrDispose { job.cancel() }
   }
   val unread by UnreadNotifications.count.collectAsState()
@@ -71,7 +91,7 @@ fun MainTabsScreen() {
       GardenTab.GARDEN -> PlaceholderTab(GardenTab.GARDEN, "정원", "다녀온 지역에서 식물이 자라는 곳이에요.")
       GardenTab.ARCHIVE -> ArchiveListScreen()
       GardenTab.PLANNER -> PlannerListScreen()
-      GardenTab.TIME_CAPSULE -> PlaceholderTab(GardenTab.TIME_CAPSULE, "타임캡슐", "미래의 나나 친구에게 사진과 글을 봉인해요.")
+      GardenTab.TIME_CAPSULE -> TimeCapsuleListScreen()
       GardenTab.COMMUNITY -> CommunityFeedScreen()
       GardenTab.MY_MENU -> MyMenuScreen(onSelectTab = { selected = it })
     }
@@ -82,6 +102,7 @@ fun MainTabsScreen() {
       badges = badges,
       modifier = Modifier.align(Alignment.BottomCenter),
     )
+    EGToastHost(toast)
   }
 }
 

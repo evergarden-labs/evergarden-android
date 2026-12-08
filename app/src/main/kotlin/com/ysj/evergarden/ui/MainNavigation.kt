@@ -12,12 +12,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.ysj.evergarden.archive.ArchiveSummary
 import com.ysj.evergarden.auth.MyProfile
+import com.ysj.evergarden.capsule.CapsuleReply
 import com.ysj.evergarden.community.PostSummary
 import com.ysj.evergarden.community.SharedArchiveSummary
 import com.ysj.evergarden.community.SharedCourseSummary
 import com.ysj.evergarden.planner.PlaceSummary
 import com.ysj.evergarden.ui.archive.ArchiveCreateScreen
 import com.ysj.evergarden.ui.archive.ArchiveDetailScreen
+import com.ysj.evergarden.ui.capsule.TimeCapsuleCreateScreen
+import com.ysj.evergarden.ui.capsule.TimeCapsuleDetailScreen
 import com.ysj.evergarden.ui.community.AuthorProfileScreen
 import com.ysj.evergarden.ui.community.SharedArchiveScreen
 import com.ysj.evergarden.ui.community.PostComposeScreen
@@ -122,6 +125,14 @@ data object NotificationListKey : NavKey
 @Serializable
 data object NotificationSettingsKey : NavKey
 
+/** 타임캡슐 상세 (TC-03 · TC-05 · TC-06 · TC-07) */
+@Serializable
+data class TimeCapsuleDetailKey(val capsuleId: Long) : NavKey
+
+/** 타임캡슐 만들기 (TC-01). 열어본 캡슐에서 답장으로 왔으면 그 캡슐 제목과 받을 사람 */
+@Serializable
+data class TimeCapsuleCreateKey(val replyTo: CapsuleReply?) : NavKey
+
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
 /**
@@ -163,6 +174,8 @@ fun MainNavigation() {
         entry<WithdrawKey> { key -> WithdrawScreen(key.profile) }
         entry<NotificationListKey> { NotificationListScreen() }
         entry<NotificationSettingsKey> { NotificationSettingsScreen() }
+        entry<TimeCapsuleDetailKey> { key -> TimeCapsuleDetailScreen(key.capsuleId) }
+        entry<TimeCapsuleCreateKey> { key -> TimeCapsuleCreateScreen(key.replyTo) }
       },
     )
   }
