@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -93,6 +94,7 @@ import com.ysj.evergarden.archive.ArchivePaging
 import com.ysj.evergarden.archive.ArchiveSticker
 import com.ysj.evergarden.archive.ArchiveStickerSize
 import com.ysj.evergarden.archive.ArchiveTheme
+import com.ysj.evergarden.archive.ArchiveRealtime
 import com.ysj.evergarden.archive.CollaborationStatus
 import com.ysj.evergarden.archive.MediaLimit
 import com.ysj.evergarden.archive.MediaType
@@ -111,6 +113,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private val EditBackground = Color(0xFFEDE6DA)
 private val Panel = Color(0xFFFBF4E8)
@@ -121,6 +124,7 @@ private val Paper = Color(0xFFFFFAF2)
 private val HandleBlue = Color(0xFF3E7CB1)
 private val RemoveRed = Color(0xFFE07A72)
 private val CoverYellow = Color(0xFFF9D58C)
+private val LiveGreen = Color(0xFF3FA34D)
 
 /**
  * 아카이브 꾸미기 (ARCH-06 · ARCH-07 · ARCH-08, iOS `ArchiveEditView`) — 상세 화면 위에 전체 화면으로 열려요
@@ -130,11 +134,14 @@ private val CoverYellow = Color(0xFFF9D58C)
  * - 고른 사진 도구: 캡션(300자) · ☆ 대표 · 쪽/순서 옮기기 · 맨 앞 · 빼기
  * - 아래: 사진 · 영상 넣기 · 스티커 · 자동 배치(미리 보고 적용)
  * - 스티커: 서랍에서 골라 붙이고, 끌어서 옮기기 · 크기 · 회전 · 맨 앞 · 떼기 (모든 테마에서 사진 위)
- * 함께 만들기(초대 · 참여자) · 실시간 알림은 다음 단계예요
+ * 함께 편집 중이면 머리띠에 접속한 사람 · 초대 버튼, 캔버스 위에 충돌 · 다시 연결 알림을 보여요
  */
 @Composable
-fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit) {
+fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit, onLeft: () -> Unit) {
   val editor = remember(archive) { ArchiveEditModel(archive) }
+  var showMembers by remember { mutableStateOf(false) }
+  /** 다른 사람이 내가 고르고 있던 걸 방금 바꿈 — 5초 보여요 */
+  var conflict by remember { mutableStateOf<RemoteNotice?>(null) }
   var showUploadCard by remember { mutableStateOf(archive.upload.phase != ArchiveMediaUpload.Phase.IDLE) }
   var confirmRemove by remember { mutableStateOf<ArchiveItem?>(null) }
   var caption by remember { mutableStateOf("") }
@@ -168,6 +175,16 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit) {
   // 공동 편집이 끝남 → 보기만 (보기 화면이 안내를 띄워요)
   LaunchedEffect(archive.isReadOnly) { if (archive.isReadOnly) onDone() }
 
+  LaunchedEffect(archive.remoteNotice) {
+    val notice = archive.remoteNotice ?: return@LaunchedEffect
+    val mine = (notice.itemId != null && notice.itemId == editor.selectedId) ||
+      (notice.decorationId != null && notice.decorationId == editor.selectedStickerId)
+    if (!mine) return@LaunchedEffect
+    conflict = notice
+    delay(5_000)
+    if (conflict === notice) conflict = null
+  }
+
   Box(
     Modifier
       .fillMaxSize()
@@ -176,7 +193,15 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit) {
       .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } },
   ) {
     Column(Modifier.fillMaxSize().imePadding()) {
-      EditHeader(archive.title, editor, enabled = !editor.isPreviewing) {
+      EditHeader(
+        archive,
+        editor,
+        enabled = !editor.isPreviewing,
+        onMembers = {
+          saveCaption()
+          showMembers = true
+        },
+      ) {
         saveCaption()
         onDone()
       }
@@ -188,7 +213,10 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit) {
           title = "찍은 순서대로 놓아 봤어요",
         )
       }
-      EditCanvas(editor, archive, Modifier.weight(1f).fillMaxWidth()) { confirmRemove = it }
+      Box(Modifier.weight(1f).fillMaxWidth()) {
+        EditCanvas(editor, archive, Modifier.fillMaxSize()) { confirmRemove = it }
+        LiveBanner(archive, editor, conflict, Modifier.align(Alignment.TopCenter))
+      }
       EditPageControls(editor, archive)
 
       selected?.let { item ->
@@ -234,6 +262,21 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit) {
     }
   }
 
+  if (showMembers) {
+    ArchiveMembersScreen(
+      archive,
+      onClose = { showMembers = false },
+      onLeft = {
+        showMembers = false
+        onLeft()
+      },
+      onClosed = {
+        showMembers = false
+        onDone()
+      },
+    )
+  }
+
   confirmRemove?.let { item ->
     EGConfirmDialog(
       title = if (item.media.type == MediaType.VIDEO) "이 영상을 아카이브에서 뺄까요?" else "이 사진을 아카이브에서 뺄까요?",
@@ -248,7 +291,13 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit) {
 // 머리띠
 
 @Composable
-private fun EditHeader(title: String, editor: ArchiveEditModel, enabled: Boolean, onDone: () -> Unit) {
+private fun EditHeader(
+  archive: ArchiveDetailViewModel,
+  editor: ArchiveEditModel,
+  enabled: Boolean,
+  onMembers: () -> Unit,
+  onDone: () -> Unit,
+) {
   Column(Modifier.fillMaxWidth().background(Panel)) {
     Row(
       Modifier
@@ -273,20 +322,100 @@ private fun EditHeader(title: String, editor: ArchiveEditModel, enabled: Boolean
         Modifier.weight(1f).semantics(mergeDescendants = true) { heading() },
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
-        Text(title, style = EGFont.display(18.sp), color = Brown, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(archive.title, style = EGFont.display(18.sp), color = Brown, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-          when (editor.saveState) {
-            ArchiveEditModel.SaveState.IDLE -> "꾸미는 중 · 바꾸면 바로 저장돼요"
-            ArchiveEditModel.SaveState.SAVING -> "저장 중…"
-            ArchiveEditModel.SaveState.SAVED -> "저장했어요"
-            ArchiveEditModel.SaveState.FAILED -> "저장하지 못했어요"
-          },
+          saveText(archive, editor),
           style = EGFont.body(12.sp, FontWeight.Bold),
           color = if (editor.saveState == ArchiveEditModel.SaveState.FAILED) SelectionRed else EditInk.copy(alpha = 0.7f),
         )
       }
+      LiveEditors(archive)
+      Box(Modifier.alpha(if (enabled) 1f else 0.5f).size(40.dp, 43.dp)) {
+        Box(Modifier.offset(y = 3.dp).size(40.dp).background(EditInk, CircleShape))
+        Box(
+          Modifier
+            .size(40.dp)
+            .background(Paper, CircleShape)
+            .border(2.dp, EditInk, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onMembers)
+            .semantics { contentDescription = "함께 꾸미는 사람 · 초대" },
+          contentAlignment = Alignment.Center,
+        ) { EGIcon(R.drawable.ic_people, tint = DarkBrown, size = 18.dp) }
+      }
     }
     Box(Modifier.fillMaxWidth().height(3.dp).background(EditInk))
+  }
+}
+
+/** 함께 편집 중이면 접속 상태를 먼저 (저장 실패 · 저장 중은 그대로 보여요) */
+private fun saveText(archive: ArchiveDetailViewModel, editor: ArchiveEditModel): String {
+  val busy = editor.saveState == ArchiveEditModel.SaveState.FAILED || editor.saveState == ArchiveEditModel.SaveState.SAVING
+  if (!busy && archive.detail?.collaborationStatus == CollaborationStatus.OPEN) {
+    when {
+      archive.realtime.state == ArchiveRealtime.State.RECONNECTING -> return "다시 연결하는 중…"
+      archive.realtime.state == ArchiveRealtime.State.LIVE && archive.liveEditorCount > 1 -> return "${archive.liveEditorCount}명 함께 편집 중"
+    }
+  }
+  return when (editor.saveState) {
+    ArchiveEditModel.SaveState.IDLE -> "꾸미는 중 · 바꾸면 바로 저장돼요"
+    ArchiveEditModel.SaveState.SAVING -> "저장 중…"
+    ArchiveEditModel.SaveState.SAVED -> "저장했어요"
+    ArchiveEditModel.SaveState.FAILED -> "저장하지 못했어요"
+  }
+}
+
+/** 지금 접속한 사람 동그라미 (나 빼고 최대 3명, 나는 머리띠 글로 알 수 있어요) */
+@Composable
+private fun LiveEditors(archive: ArchiveDetailViewModel) {
+  val others = archive.realtime.activeEditors.filter { it.userId != archive.myUserId }
+  if (archive.realtime.state != ArchiveRealtime.State.LIVE || others.isEmpty()) return
+  Row(
+    Modifier.clearAndSetSemantics { contentDescription = "지금 접속한 사람 ${others.joinToString(", ") { it.nickname }}" },
+    horizontalArrangement = Arrangement.spacedBy((-8).dp),
+  ) {
+    others.take(3).forEach { editor ->
+      Box {
+        Box(
+          Modifier
+            .size(32.dp)
+            .background(ArchiveMemberColors.color(editor.userId), CircleShape)
+            .border(2.dp, Panel, CircleShape),
+          contentAlignment = Alignment.Center,
+        ) { Text(editor.nickname.take(1), style = EGFont.body(12.sp, FontWeight.Bold), color = Brown) }
+        Box(
+          Modifier
+            .align(Alignment.BottomEnd)
+            .size(10.dp)
+            .background(LiveGreen, CircleShape)
+            .border(2.dp, Panel, CircleShape),
+        )
+      }
+    }
+  }
+}
+
+/** 함께 편집 알림 — 다른 사람이 내가 고르고 있는 걸 바꿨을 때 · 연결이 끊겼을 때 */
+@Composable
+private fun LiveBanner(archive: ArchiveDetailViewModel, editor: ArchiveEditModel, conflict: RemoteNotice?, modifier: Modifier) {
+  val reconnecting = archive.realtime.state == ArchiveRealtime.State.RECONNECTING
+  val visible = !editor.isPreviewing && (conflict != null || reconnecting)
+  AnimatedVisibility(
+    visible,
+    modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp),
+    enter = slideInVertically { -it } + fadeIn(),
+    exit = slideOutVertically { -it } + fadeOut(),
+  ) {
+    val shadow = Modifier.shadow(6.dp, RoundedCornerShape(14.dp), ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
+    if (conflict != null) {
+      EGBanner(
+        EGBannerKind.WARNING,
+        "같은 것을 함께 고치면 나중에 저장된 쪽이 남아요.",
+        shadow,
+        title = "${conflict.nickname}님이 방금 이 ${if (conflict.itemId != null) "사진을" else "스티커를"} 바꿨어요.",
+      )
+    } else {
+      EGBanner(EGBannerKind.INFO, "다시 연결하면서 최신 상태를 불러오는 중이에요.", shadow, title = "연결이 잠깐 끊겼어요.")
+    }
   }
 }
 

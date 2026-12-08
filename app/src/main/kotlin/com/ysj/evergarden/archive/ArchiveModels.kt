@@ -141,7 +141,21 @@ data class Collaborator(
   @Serializable(with = BlankAsNullSerializer::class) val profileImageUrl: String? = null,
   val role: CollaboratorRole,
   val status: CollaboratorStatus,
+  @Serializable(with = ServerDateTimeSerializer::class) val invitedAt: Instant? = null,
+  @Serializable(with = ServerDateTimeSerializer::class) val joinedAt: Instant? = null,
 )
+
+/** 실시간 편집 접속 정보 (ADR-051, 백엔드 docs/realtime-editing.md) */
+@Serializable
+data class CollaborationSession(
+  val websocketUrl: String,
+  /** `/topic/archives/{archiveId}` */
+  val topic: String,
+  val activeEditors: List<Collaborator> = emptyList(),
+)
+
+@Serializable
+data class CollaboratorInviteBody(val userId: Long)
 
 /** 목록 한 칸 (ARCH-03 · ARCH-04) */
 @Serializable
@@ -339,6 +353,22 @@ object ArchiveApi {
   /** 공동 편집 초대 수락. 403 NOT_COLLABORATOR · 409 COLLABORATION_CLOSED · ALREADY_COLLABORATOR */
   fun acceptCollaboration(archiveId: Long) =
     ApiRequest.of<Collaborator>(HttpMethod.POST, "/archives/$archiveId/collaborators/me/accept")
+
+  /** 함께 꾸밀 사람 초대 (ARCH-10, 만든 사람만). 처음 초대하면 공동 편집이 열려요(OPEN).
+   *  404 USER_NOT_FOUND · 409 ALREADY_INVITED · ALREADY_COLLABORATOR · COLLABORATION_CLOSED */
+  fun inviteCollaborator(archiveId: Long, userId: Long) =
+    ApiRequest.of<Collaborator>(HttpMethod.POST, "/archives/$archiveId/collaborators", body = ApiRequest.body(CollaboratorInviteBody(userId)))
+
+  /** 공동 편집 끝내기 (ARCH-14, 만든 사람만). 끝나면 모두 보기만 해요 */
+  fun closeCollaboration(archiveId: Long) =
+    ApiRequest.of<ArchiveDetail>(HttpMethod.POST, "/archives/$archiveId/collaboration/close")
+
+  /** 공동 편집에서 나가기 (ARCH-13, 함께 편집하는 사람만) */
+  fun leaveCollaboration(archiveId: Long) = ApiRequest.execute(HttpMethod.DELETE, "/archives/$archiveId/collaborators/me")
+
+  /** 실시간 편집 접속 정보 (ARCH-12). 403 NOT_COLLABORATOR · 409 COLLABORATION_CLOSED */
+  fun collaborationSession(archiveId: Long) =
+    ApiRequest.of<CollaborationSession>(HttpMethod.GET, "/archives/$archiveId/collaboration/session")
 
   /** 공동 편집 초대 거절 — 서버에서 초대가 지워져요. 409 ALREADY_COLLABORATOR (이미 수락했으면 나가기를 써야 해요) */
   fun declineCollaboration(archiveId: Long) = ApiRequest.execute(HttpMethod.POST, "/archives/$archiveId/collaborators/me/decline")
