@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,10 +78,8 @@ import com.ysj.evergarden.ui.LikedPostsKey
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.MyPostsKey
 import com.ysj.evergarden.ui.NotificationListKey
+import com.ysj.evergarden.ui.notification.NotificationBellButton
 import com.ysj.evergarden.ui.NotificationSettingsKey
-import com.ysj.evergarden.notification.NotificationApi
-import com.ysj.evergarden.notification.UnreadNotifications
-import androidx.compose.runtime.collectAsState
 import com.ysj.evergarden.ui.ProfileEditKey
 import com.ysj.evergarden.ui.WithdrawKey
 import com.ysj.evergarden.ui.community.ProfileImage
@@ -253,51 +248,7 @@ private fun Header(onBell: () -> Unit) {
         .height(64.dp)
         .background(Brush.verticalGradient(listOf(EG.background.copy(alpha = 0f), EG.background))),
     )
-    BellButton(onBell, Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 16.dp))
-  }
-}
-
-/** 종 버튼 — 알림으로. 안 읽은 알림이 있으면 오른쪽 위 빨간 숫자 */
-@Composable
-private fun BellButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-  val unread by UnreadNotifications.count.collectAsState()
-  val badge = NotificationApi.badgeText(unread)
-  val interaction = remember { MutableInteractionSource() }
-  val pressed by interaction.collectIsPressedAsState()
-  Box(modifier) {
-    Box(Modifier.matchParentSize().padding(top = 3.dp).background(EG.outline, CircleShape))
-    Box(
-      Modifier
-        .padding(bottom = 3.dp)
-        .offset(y = if (pressed) 3.dp else 0.dp)
-        .size(44.dp)
-        .clip(CircleShape)
-        .background(EG.surface)
-        .border(2.dp, EG.outline, CircleShape)
-        .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-        .semantics {
-          contentDescription = if (badge != null) "알림, 안 읽은 알림 ${badge}개" else "알림"
-        },
-      contentAlignment = Alignment.Center,
-    ) {
-      EGIcon(R.drawable.ic_bell, tint = EG.textBody, size = 21.dp)
-    }
-    if (badge != null) {
-      Text(
-        badge,
-        style = EGFont.body(11.sp, FontWeight.Bold),
-        color = Color.White,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-          .align(Alignment.TopEnd)
-          .offset(x = 4.dp, y = (-4).dp)
-          .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-          .background(EG.badge, CircleShape)
-          .border(2.dp, EG.surface, CircleShape)
-          .padding(horizontal = 5.dp, vertical = 2.dp)
-          .clearAndSetSemantics {},
-      )
-    }
+    NotificationBellButton(onBell, Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 16.dp))
   }
 }
 
