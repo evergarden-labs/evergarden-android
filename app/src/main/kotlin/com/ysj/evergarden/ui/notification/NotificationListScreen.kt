@@ -86,6 +86,7 @@ import com.ysj.evergarden.notification.UnreadNotifications
 import com.ysj.evergarden.ui.ArchiveDetailKey
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.MainTabs
+import com.ysj.evergarden.ui.capsule.openCapsuleDetail
 import com.ysj.evergarden.ui.my.ScreenHeader
 import com.ysj.evergarden.ui.tabs.GardenTab
 import com.ysj.evergarden.ui.tabs.TabRequests
@@ -425,10 +426,15 @@ fun NotificationListScreen() {
         if (invite != null && invite != InviteState.Answered(InviteOutcome.ACCEPTED)) return
         item.targetId?.let(viewModel::openArchive)
       }
-      // 타임캡슐 탭은 다음 단계라 아직 그 캡슐 상세까지는 못 가요. 탭까지만
+      // 타임캡슐 탭으로 가서 그 캡슐 상세를 바로 열어요 (id가 없으면 탭까지만)
       NotificationTarget.TIME_CAPSULE -> {
-        TabRequests.select(GardenTab.TIME_CAPSULE)
-        while (backStack.size > 1 && backStack.last() != MainTabs) backStack.removeLastOrNull()
+        val id = item.targetId
+        if (id != null) {
+          openCapsuleDetail(backStack, id)
+        } else {
+          TabRequests.select(GardenTab.TIME_CAPSULE)
+          while (backStack.size > 1 && backStack.last() != MainTabs) backStack.removeLastOrNull()
+        }
       }
       NotificationTarget.SANCTION, NotificationTarget.UNKNOWN, null -> Unit
     }

@@ -146,6 +146,20 @@ class ArchiveMediaUpload(context: Context) {
     }
   }
 
+  /**
+   * 올리기만 하고 아카이브에는 담지 않아요 (타임캡슐 사진). READY가 된 mediaId를 고른 순서대로 돌려줘요 (실패하면 빈 목록)
+   */
+  suspend fun upload(uris: List<Uri>): List<Long> {
+    if (uris.isEmpty() || isRunning) return emptyList()
+    reset()
+    val ready = prepareAndUpload(uris)
+    if (ready.isNotEmpty()) {
+      progress = 1.0
+      phase = Phase.FINISHED
+    }
+    return ready
+  }
+
   /** 1. 파일 읽기 → 2. 올릴 주소 → 3. 스토리지 PUT → 4. 끝 알리기 (진행률 0 ~ 0.9) */
   private suspend fun prepareAndUpload(uris: List<Uri>): List<Long> {
     val picked = uris.take(MediaLimit.BATCH)

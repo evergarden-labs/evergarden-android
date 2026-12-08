@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 타임캡슐 장소 조건 · 지금 위치로 장소 고르기. 앱을 쓰는 동안 버튼을 눌렀을 때만 한 번 받아요 (백그라운드 위치는 쓰지 않아요) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:name=".EverGardenApp"
