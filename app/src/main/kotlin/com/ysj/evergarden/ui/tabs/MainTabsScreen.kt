@@ -2,17 +2,7 @@ package com.ysj.evergarden.ui.tabs
 
 import com.ysj.evergarden.ui.archive.ArchiveListScreen
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +16,7 @@ import com.ysj.evergarden.capsule.CapsuleUnlockWatcher
 import com.ysj.evergarden.designsystem.EGToastHost
 import com.ysj.evergarden.designsystem.rememberEGToastState
 import com.ysj.evergarden.ui.LocalBackStack
+import com.ysj.evergarden.ui.garden.GardenScreen
 import com.ysj.evergarden.ui.capsule.TimeCapsuleListScreen
 import com.ysj.evergarden.ui.capsule.openCapsuleDetail
 import androidx.compose.runtime.getValue
@@ -35,11 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import com.ysj.evergarden.designsystem.EG
-import com.ysj.evergarden.designsystem.EGType
 import com.ysj.evergarden.designsystem.EverGardenTheme
-import com.ysj.evergarden.designsystem.egPixelBackground
 import com.ysj.evergarden.ui.community.CommunityFeedScreen
 import com.ysj.evergarden.ui.my.MyMenuScreen
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +75,7 @@ fun MainTabsScreen() {
 
   Box(modifier = Modifier.fillMaxSize()) {
     when (selected) {
-      GardenTab.GARDEN -> PlaceholderTab(GardenTab.GARDEN, "정원", "다녀온 지역에서 식물이 자라는 곳이에요.")
+      GardenTab.GARDEN -> GardenScreen()
       GardenTab.ARCHIVE -> ArchiveListScreen()
       GardenTab.PLANNER -> PlannerListScreen()
       GardenTab.TIME_CAPSULE -> TimeCapsuleListScreen()
@@ -113,37 +100,6 @@ object TabRequests {
   internal val pending = MutableStateFlow<GardenTab?>(null)
 
   fun select(tab: GardenTab) { pending.value = tab }
-}
-
-/** 아직 만들지 않은 탭 자리. 화면 제목 · 픽셀 바탕만 iOS와 같게 */
-@Composable
-private fun PlaceholderTab(tab: GardenTab, title: String, description: String) {
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .egPixelBackground(tab.pattern)
-      .windowInsetsPadding(WindowInsets.statusBars)
-      .padding(horizontal = 20.dp, vertical = 16.dp),
-  ) {
-    Text(title, style = EGType.screenTitle, color = EG.textTitle)
-    Text(
-      text = description,
-      style = EGType.bodyRegular,
-      color = EG.textBody,
-      modifier = Modifier
-        .padding(top = 16.dp)
-        .fillMaxWidth()
-        .border(1.dp, EG.lineSoft, RoundedCornerShape(18.dp))
-        .background(EG.surface, RoundedCornerShape(18.dp))
-        .padding(16.dp),
-    )
-    Text(
-      text = "곧 만들어요 🌱",
-      style = EGType.caption,
-      color = EG.textSecondary,
-      modifier = Modifier.padding(top = 10.dp, start = 4.dp),
-    )
-  }
 }
 
 @Preview(widthDp = 390, heightDp = 844)
