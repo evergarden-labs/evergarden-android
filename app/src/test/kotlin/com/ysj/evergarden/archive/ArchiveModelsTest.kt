@@ -81,6 +81,66 @@ class ArchiveModelsTest {
   }
 
   @Test
+  fun `다시 채우기 — 읽는 순서대로 테마 장수 · 자리, 순서는 1부터`() {
+    val items = (1..6).map { placed(it.toLong(), it * 10, page = 3) }
+    val album = ArchiveSlots.repacked(items, ArchiveTheme.ALBUM)
+    assertEquals((1..6).toList(), album.map { it.sortOrder })
+    assertEquals(listOf(0, 0, 0, 0, 1, 1), album.map { it.layout.page })
+    assertEquals(ArchiveSlots.slot(ArchiveTheme.ALBUM, 1).copy(page = 0), album[1].layout)
+    assertEquals(ArchiveSlots.slot(ArchiveTheme.ALBUM, 0).copy(page = 1), album[4].layout)
+    val book = ArchiveSlots.repacked(items, ArchiveTheme.BOOK)
+    assertEquals((0..5).toList(), book.map { it.layout.page })
+  }
+
+  @Test
+  fun `다시 채우기 — 쪽은 99를 넘지 않아요`() {
+    val items = (1..102).map { placed(it.toLong(), it, page = 0) }
+    assertEquals(99, ArchiveSlots.repacked(items, ArchiveTheme.BOOK).last().layout.page)
+  }
+
+  @Test
+  fun `새 자리 — 사진이 있는 마지막 쪽 빈자리부터 이어서`() {
+    val empty = ArchivePaging.pages(ArchiveTheme.POLAROID, emptyList(), emptyList())
+    assertEquals(listOf(0, 0), ArchiveSlots.newLayouts(2, ArchiveTheme.POLAROID, empty).map { it.page })
+
+    val three = ArchivePaging.pages(ArchiveTheme.SCRAPBOOK, (1..3).map { placed(it.toLong(), it, page = 0) }, emptyList())
+    val next = ArchiveSlots.newLayouts(3, ArchiveTheme.SCRAPBOOK, three)
+    assertEquals(listOf(0, 1, 1), next.map { it.page })
+    assertEquals(ArchiveSlots.slot(ArchiveTheme.SCRAPBOOK, 3).copy(page = 0), next[0])
+    assertEquals(ArchiveSlots.slot(ArchiveTheme.SCRAPBOOK, 0).copy(page = 1), next[1])
+
+    val full = ArchivePaging.pages(ArchiveTheme.BOOK, listOf(placed(1, 1, page = 0)), emptyList())
+    assertEquals(listOf(1, 2), ArchiveSlots.newLayouts(2, ArchiveTheme.BOOK, full).map { it.page })
+  }
+
+  @Test
+  fun `스티커 처음 자리 — 쪽 가운데, 긴 변 34 · 그림 비율`() {
+    val heart = ArchiveStickerSize.initialLayout(ArchiveSticker.HEART, page = 2)
+    assertEquals(2, heart.page)
+    assertEquals(0.094, heart.width, 0.0001)
+    assertEquals(0.5, heart.x + heart.width / 2, 0.001)
+    assertEquals(0.5, heart.y + heart.height / 2, 0.001)
+    // 하트는 21 × 18 — 화면에선 폭 : 높이 = 21 : 18
+    val ratio = (heart.width * ArchivePaging.DESIGN_WIDTH) / (heart.height * ArchivePaging.DESIGN_WIDTH / ArchivePaging.PAGE_ASPECT)
+    assertEquals(21.0 / 18, ratio, 0.02)
+    val leaf = ArchiveStickerSize.initialLayout(ArchiveSticker.LEAF, page = 0)
+    assertEquals(0.094, leaf.width, 0.0001)
+  }
+
+  @Test
+  fun `항목 고치기 — 보낸 필드만, 캡션 지우기는 빈 문자열`() {
+    assertEquals("""{"caption":""}""", ApiJson.encodeToString(ArchiveItemUpdateBody(caption = "")))
+    val layout = ArchiveItemUpdateBody(layout = ArchiveLayout(0.1, 0.2, 0.3, 0.4, -5.0, 1))
+    assertEquals("""{"layout":{"x":0.1,"y":0.2,"width":0.3,"height":0.4,"rotation":-5.0,"page":1}}""", ApiJson.encodeToString(layout))
+    assertEquals("""{"zOrder":4}""", ApiJson.encodeToString(ArchiveDecorationUpdateBody(zOrder = 4)))
+    // 회전 0도 빠지지 않아요 (서버는 double)
+    assertEquals(
+      """{"stickerKey":"st_heart","layout":{"x":0.5,"y":0.5,"width":0.1,"height":0.1,"rotation":0.0,"page":0}}""",
+      ApiJson.encodeToString(ArchiveDecorationCreateBody("st_heart", ArchiveLayout(0.5, 0.5, 0.1, 0.1, page = 0))),
+    )
+  }
+
+  @Test
   fun `기간 · 머리 문구`() {
     val d = { m: Int, day: Int -> LocalDate.of(2026, m, day) }
     assertNull(ArchiveText.period(null, null))

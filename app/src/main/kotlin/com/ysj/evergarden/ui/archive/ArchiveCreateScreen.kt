@@ -315,7 +315,7 @@ fun ArchiveCreateScreen() {
 }
 
 /** 부모의 좌우 여백을 넘어 화면 끝까지 펼쳐요 (가로 줄이 가장자리에서 잘리지 않게) */
-private fun Modifier.bleed(horizontal: Dp) = layout { measurable, constraints ->
+internal fun Modifier.bleed(horizontal: Dp) = layout { measurable, constraints ->
   val extra = (horizontal * 2).roundToPx()
   val width = constraints.maxWidth + extra
   val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
@@ -323,7 +323,7 @@ private fun Modifier.bleed(horizontal: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun SectionLabel(title: String, note: String) {
+internal fun SectionLabel(title: String, note: String) {
   Text(
     buildAnnotatedString {
       append("$title ")
@@ -386,7 +386,7 @@ private fun TripPicker(trips: List<TripSummary>, tripId: Long?, failed: Boolean,
 }
 
 /** "2027.01.10 – 01.12 · 제주특별자치도" */
-private fun tripSubtitle(trip: TripSummary): String {
+internal fun tripSubtitle(trip: TripSummary): String {
   val period = TripFormatting.period(trip.startDate, trip.endDate)
   val regions = trip.regions.joinToString(", ") { it.name }
   return if (regions.isEmpty()) period else "$period · $regions"

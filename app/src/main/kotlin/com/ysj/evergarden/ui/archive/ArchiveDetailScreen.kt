@@ -1,5 +1,7 @@
 package com.ysj.evergarden.ui.archive
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,8 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -52,18 +57,22 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ysj.evergarden.R
 import com.ysj.evergarden.archive.ArchiveApi
+import com.ysj.evergarden.archive.ArchiveDecoration
 import com.ysj.evergarden.archive.ArchiveDetail
 import com.ysj.evergarden.archive.ArchiveDetailStyle
 import com.ysj.evergarden.archive.ArchiveItem
 import com.ysj.evergarden.archive.ArchivePage
 import com.ysj.evergarden.archive.ArchivePaging
+import com.ysj.evergarden.archive.ArchiveSlots
 import com.ysj.evergarden.archive.ArchiveSummary
 import com.ysj.evergarden.archive.ArchiveText
 import com.ysj.evergarden.archive.CollaborationStatus
+import com.ysj.evergarden.archive.CollaboratorRole
 import com.ysj.evergarden.archive.CollaboratorStatus
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGBanner
 import com.ysj.evergarden.designsystem.EGBannerKind
+import com.ysj.evergarden.designsystem.EGButton
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGIcon
@@ -82,9 +91,14 @@ import kotlinx.coroutines.launch
  * 아카이브 보기 상태 (ARCH-05, iOS `ArchiveDetailModel`)
  * - 목록에서 받은 요약으로 머리띠를 먼저 그리고, 상세를 받으면 쪽을 채워요
  * - 사진 주소는 1시간 뒤 만료되는 서명 주소라 화면에 들어올 때마다 새로 받아요
- * - 꾸미기 · 설정 · 실시간은 다음 단계
+ * - 사진 넣기도 여기서 — 테마 장수에 맞는 쪽 · 자리로 담고, 다시 받아서 새 사진이 있는 쪽으로 넘겨요
+ * - 꾸미기 · 설정도 이 상태를 함께 써요. 함께 만들기 · 실시간은 다음 단계
  */
-class ArchiveDetailViewModel(private var summary: ArchiveSummary, created: ArchiveDetail?) : ViewModel() {
+class ArchiveDetailViewModel(
+  private var summary: ArchiveSummary,
+  created: ArchiveDetail?,
+  context: Context,
+) : ViewModel() {
   sealed interface Phase {
     data object Loading : Phase
     data object Loaded : Phase
@@ -98,6 +112,12 @@ class ArchiveDetailViewModel(private var summary: ArchiveSummary, created: Archi
     private set
   var pages by mutableStateOf(listOf(ArchivePage(0, emptyList(), emptyList())))
     private set
+  /** 지금 보고 있는 쪽 (0부터) — 보기 · 꾸미기가 함께 써요 */
+  var currentPage by mutableIntStateOf(0)
+
+  val upload = ArchiveMediaUpload(context)
+  /** '다시 시도'에 쓸 마지막 선택 */
+  private var lastPicked: List<Uri> = emptyList()
 
   private val _messages = Channel<String>(Channel.BUFFERED)
   val messages = _messages.receiveAsFlow()
@@ -114,6 +134,15 @@ class ArchiveDetailViewModel(private var summary: ArchiveSummary, created: Archi
   val title get() = detail?.title ?: summary.title
   val items: List<ArchiveItem> get() = pages.flatMap { it.items }
   val isReadOnly get() = detail?.isReadOnly ?: summary.isReadOnly
+  val canAddMedia get() = !isReadOnly && detail != null
+  val isOwner get() = (detail?.summary ?: summary).isOwner
+
+  /** 설정 — 만든 사람은 늘(일정 · 삭제), 함께 만드는 사람은 편집 중일 때만 (이름 · 테마) */
+  val canOpenSettings: Boolean
+    get() {
+      val detail = detail ?: return false
+      return detail.myRole == CollaboratorRole.OWNER || !detail.isReadOnly
+    }
 
   val subtitle: String
     get() = detail?.let { ArchiveText.subtitle(it.startDate, it.endDate, it.items) }
@@ -136,11 +165,61 @@ class ArchiveDetailViewModel(private var summary: ArchiveSummary, created: Archi
     viewModelScope.launch { load() }
   }
 
-  private fun apply(detail: ArchiveDetail) {
+  /** 서버가 돌려준 상세로 화면을 다시 그림 (꾸미기 · 설정에서도 써요) */
+  fun apply(detail: ArchiveDetail) {
     this.detail = detail
     summary = detail.summary
     pages = ArchivePaging.pages(detail.theme, detail.items, detail.decorations)
+    currentPage = currentPage.coerceIn(0, pages.size - 1)
   }
+
+  /** 한 건 저장 결과를 바꿔 끼움 */
+  fun replaceItem(item: ArchiveItem) {
+    val detail = detail ?: return
+    if (detail.items.none { it.itemId == item.itemId }) return
+    apply(detail.copy(items = detail.items.map { if (it.itemId == item.itemId) item else it }))
+  }
+
+  /** 스티커 붙이기 · 바꾸기 결과를 넣거나 바꿔 끼움 (zOrder 순서 유지) */
+  fun upsertDecoration(decoration: ArchiveDecoration) {
+    val detail = detail ?: return
+    val rest = detail.decorations.filterNot { it.decorationId == decoration.decorationId }
+    val next = if (rest.size == detail.decorations.size) {
+      detail.decorations + decoration
+    } else {
+      detail.decorations.map { if (it.decorationId == decoration.decorationId) decoration else it }
+    }
+    apply(detail.copy(decorations = next.sortedBy { it.zOrder }))
+  }
+
+  fun removeDecoration(id: Long) {
+    val detail = detail ?: return
+    apply(detail.copy(decorations = detail.decorations.filterNot { it.decorationId == id }))
+  }
+
+  /** 잠깐 알림 (토스트) */
+  fun message(text: String) {
+    _messages.trySend(text)
+  }
+
+  // 사진 넣기
+
+  fun addMedia(uris: List<Uri>) {
+    if (uris.isEmpty() || upload.isRunning) return
+    lastPicked = uris
+    viewModelScope.launch {
+      val needsCover = detail?.coverImageUrl == null
+      val theme = theme
+      val pages = pages
+      val added = upload.run(uris, archiveId, needsCover) { count -> ArchiveSlots.newLayouts(count, theme, pages) }
+      val first = added.firstOrNull() ?: return@launch
+      load()
+      ArchiveEvents.changed()
+      ArchivePaging.pageIndex(first.itemId, this@ArchiveDetailViewModel.pages)?.let { currentPage = it }
+    }
+  }
+
+  fun retryUpload() = addMedia(lastPicked)
 }
 
 private val Cream = Color(0xFFFFF1DC)
@@ -151,17 +230,20 @@ private val Brown = Color(0xFF3B2A1E)
  * 아카이브 보기 (ARCH-05) — 테마별 쪽을 옆으로 넘겨 봐요 (iOS `ArchiveDetailView`)
  * 머리띠(제목 · 기간 · 사진 수 · 일정 연결 · 함께하는 사람) → 쪽 → 쪽 넘김
  * - 사진 · 영상을 누르면 크게 보기
- * - 공동 편집이 끝난 아카이브는 보기만
+ * - 꾸미기 · 설정은 이 화면 위에 전체 화면으로 열고 같은 상태를 함께 써요
+ * - 공동 편집이 끝난 아카이브는 보기만 (꾸미기 없음). 설정에서 지우면 목록으로 돌아가요
  */
 @Composable
 fun ArchiveDetailScreen(archive: ArchiveSummary) {
+  val context = LocalContext.current.applicationContext
   val viewModel = viewModel(key = "archive-${archive.archiveId}") {
-    ArchiveDetailViewModel(archive, ArchiveEvents.takeCreated(archive.archiveId))
+    ArchiveDetailViewModel(archive, ArchiveEvents.takeCreated(archive.archiveId), context)
   }
   val backStack = LocalBackStack.current
   val toast = rememberEGToastState()
   val scope = rememberCoroutineScope()
   var viewing by remember { mutableStateOf<ArchiveItem?>(null) }
+  var mode by rememberSaveable { mutableStateOf(DetailMode.VIEW) }
   val style = ArchiveDetailStyle.of(viewModel.theme, viewModel.designKey)
 
   // 들어올 때마다 새로 받아요 (사진 주소가 1시간 뒤 만료돼요)
@@ -176,7 +258,12 @@ fun ArchiveDetailScreen(archive: ArchiveSummary) {
       .then(style.backdrop?.let { Modifier.archiveTiled(it.image, alpha = 0.55f, multiply = true) } ?: Modifier),
   ) {
     Column(Modifier.fillMaxSize()) {
-      DetailHeader(viewModel, style, onBack = { backStack.removeLastOrNull() }) { tripId -> backStack.add(TripDetailKey(tripId)) }
+      DetailHeader(
+        viewModel,
+        style,
+        onBack = { backStack.removeLastOrNull() },
+        onSettings = { mode = DetailMode.SETTINGS },
+      ) { tripId -> backStack.add(TripDetailKey(tripId)) }
       when (val phase = viewModel.phase) {
         ArchiveDetailViewModel.Phase.Loading -> EGLoadingView(Modifier.fillMaxSize())
         is ArchiveDetailViewModel.Phase.Failed -> EGErrorStateView(
@@ -187,7 +274,13 @@ fun ArchiveDetailScreen(archive: ArchiveSummary) {
         )
         ArchiveDetailViewModel.Phase.Loaded -> {
           val pages = viewModel.pages
-          val pager = rememberPagerState { pages.size }
+          val pager = rememberPagerState(initialPage = viewModel.currentPage) { pages.size }
+          // 꾸미기에서 넘긴 쪽 · 새 사진이 들어간 쪽으로 따라가고, 손으로 넘긴 쪽은 상태에 적어요
+          LaunchedEffect(viewModel.currentPage, pages.size) {
+            val target = viewModel.currentPage.coerceIn(0, pages.size - 1)
+            if (pager.currentPage != target) pager.scrollToPage(target)
+          }
+          LaunchedEffect(pager.currentPage) { viewModel.currentPage = pager.currentPage }
           Column(
             Modifier.fillMaxSize().navigationBarsPadding().padding(top = if (viewModel.isReadOnly) 0.dp else 18.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -204,8 +297,7 @@ fun ArchiveDetailScreen(archive: ArchiveSummary) {
                   viewModel.designKey,
                   viewModel.detail?.startDate,
                   onOpen = { viewing = it },
-                  // 꾸미기는 다음 단계예요
-                  emptyHint = "사진 넣기는 곧 열려요",
+                  emptyHint = if (viewModel.canAddMedia) "'꾸미기'에서 첫 사진을 담아 보세요" else "아직 담긴 사진이 없어요",
                 )
               }
             }
@@ -224,17 +316,55 @@ fun ArchiveDetailScreen(archive: ArchiveSummary) {
                 ArchivePageButton("›", "다음 쪽", pager.currentPage < pages.size - 1) { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
               }
             }
+            if (viewModel.canAddMedia) {
+              EGButton(
+                "꾸미기",
+                { mode = DetailMode.EDIT },
+                Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 16.dp)
+                  .semantics { contentDescription = "꾸미기, 사진 넣기 · 옮기기 · 캡션 · 대표 사진" },
+              )
+            }
           }
         }
       }
     }
+    when (mode) {
+      DetailMode.VIEW -> Unit
+      DetailMode.EDIT -> ArchiveEditScreen(viewModel) { mode = DetailMode.VIEW }
+      DetailMode.SETTINGS -> ArchiveSettingsScreen(
+        viewModel,
+        onClose = { mode = DetailMode.VIEW },
+        onDeleted = {
+          mode = DetailMode.VIEW
+          backStack.removeLastOrNull()
+        },
+      )
+    }
     EGToastHost(toast)
+  }
+
+  // 공동 편집이 끝남 → 보기만
+  var wasReadOnly by remember { mutableStateOf<Boolean?>(null) }
+  LaunchedEffect(viewModel.detail?.isReadOnly) {
+    val now = viewModel.detail?.isReadOnly ?: return@LaunchedEffect
+    if (wasReadOnly == false && now) toast.show("공동 편집이 끝났어요. 이제 보기만 할 수 있어요.")
+    wasReadOnly = now
+  }
+  // 상세를 다시 받아 설정을 열 수 없게 되면 닫아요
+  LaunchedEffect(viewModel.canOpenSettings, viewModel.canAddMedia) {
+    if (mode == DetailMode.SETTINGS && viewModel.detail != null && !viewModel.canOpenSettings) mode = DetailMode.VIEW
+    if (mode == DetailMode.EDIT && viewModel.detail != null && !viewModel.canAddMedia) mode = DetailMode.VIEW
   }
 
   viewing?.let { item ->
     ArchiveMediaViewer(ViewerPage.of(viewModel.items), item.itemId) { viewing = null }
   }
 }
+
+/** 보기 위에 겹쳐 여는 화면 */
+private enum class DetailMode { VIEW, EDIT, SETTINGS }
 
 /** ‹ › 쪽 넘김 버튼 */
 @Composable
@@ -259,7 +389,13 @@ internal fun ArchivePageButton(symbol: String, label: String, enabled: Boolean, 
 
 /** 머리띠 — 테마 색 + (책) 빗금 */
 @Composable
-private fun DetailHeader(viewModel: ArchiveDetailViewModel, style: ArchiveDetailStyle, onBack: () -> Unit, onTrip: (Long) -> Unit) {
+private fun DetailHeader(
+  viewModel: ArchiveDetailViewModel,
+  style: ArchiveDetailStyle,
+  onBack: () -> Unit,
+  onSettings: () -> Unit,
+  onTrip: (Long) -> Unit,
+) {
   Column(
     Modifier
       .fillMaxWidth()
@@ -295,8 +431,15 @@ private fun DetailHeader(viewModel: ArchiveDetailViewModel, style: ArchiveDetail
           .padding(horizontal = 10.dp, vertical = 3.dp),
       )
       Spacer(Modifier.weight(1f))
-      // 가운데 맞춤용 (설정은 다음 단계)
-      Spacer(Modifier.size(44.dp))
+      if (viewModel.canOpenSettings) {
+        Box(
+          Modifier.size(44.dp).clickable(role = Role.Button, onClick = onSettings).semantics { contentDescription = "아카이브 설정" },
+          contentAlignment = Alignment.Center,
+        ) { EGIcon(R.drawable.ic_settings, tint = Cream, size = 20.dp) }
+      } else {
+        // 가운데 맞춤용
+        Spacer(Modifier.size(44.dp))
+      }
     }
     Text(
       viewModel.title,
