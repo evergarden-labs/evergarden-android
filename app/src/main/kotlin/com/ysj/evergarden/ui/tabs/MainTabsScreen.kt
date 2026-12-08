@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +28,8 @@ import com.ysj.evergarden.designsystem.EGType
 import com.ysj.evergarden.designsystem.EverGardenTheme
 import com.ysj.evergarden.designsystem.egPixelBackground
 import com.ysj.evergarden.ui.community.CommunityFeedScreen
+import com.ysj.evergarden.ui.my.MyMenuScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.ysj.evergarden.ui.planner.PlannerListScreen
 
 /**
@@ -37,6 +40,16 @@ import com.ysj.evergarden.ui.planner.PlannerListScreen
 fun MainTabsScreen() {
   // 탭 선택은 화면을 돌리거나 앱이 잠깐 정리됐다 돌아와도 유지돼요
   var selected by rememberSaveable { mutableStateOf(GardenTab.GARDEN) }
+  // 쌓인 화면에서 탭을 바꿔 달라고 하면 (좋아요한 게시물 → '커뮤니티 둘러보기')
+  // (탭 화면이 잠깐 가려져 있어도 잃지 않게, 다시 보일 때 받아요)
+  LaunchedEffect(Unit) {
+    TabRequests.pending.collect { tab ->
+      if (tab != null) {
+        selected = tab
+        TabRequests.pending.value = null
+      }
+    }
+  }
 
   Box(modifier = Modifier.fillMaxSize()) {
     when (selected) {
@@ -45,7 +58,7 @@ fun MainTabsScreen() {
       GardenTab.PLANNER -> PlannerListScreen()
       GardenTab.TIME_CAPSULE -> PlaceholderTab(GardenTab.TIME_CAPSULE, "타임캡슐", "미래의 나나 친구에게 사진과 글을 봉인해요.")
       GardenTab.COMMUNITY -> CommunityFeedScreen()
-      GardenTab.MY_MENU -> PlaceholderTab(GardenTab.MY_MENU, "마이 메뉴", "내 기록 현황, 알림, 설정을 모아 둔 곳이에요.")
+      GardenTab.MY_MENU -> MyMenuScreen(onSelectTab = { selected = it })
     }
 
     EGBottomBar(
@@ -54,6 +67,15 @@ fun MainTabsScreen() {
       modifier = Modifier.align(Alignment.BottomCenter),
     )
   }
+}
+
+/**
+ * 탭 화면 위에 쌓인 화면이 탭을 바꿀 때 (iOS `selectTab` 환경값). 쌓인 화면을 닫는 건 부르는 쪽이 해요
+ */
+object TabRequests {
+  internal val pending = MutableStateFlow<GardenTab?>(null)
+
+  fun select(tab: GardenTab) { pending.value = tab }
 }
 
 /** 아직 만들지 않은 탭 자리. 화면 제목 · 픽셀 바탕만 iOS와 같게 */

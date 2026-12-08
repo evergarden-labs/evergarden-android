@@ -118,6 +118,14 @@ object AppSession {
     _phase.value = Phase.SignedIn(needsOnboarding = false)
   }
 
+  /** 마이페이지에서 받은 최신 프로필 (프로필 수정 · 마이 메뉴 새로 받기) */
+  fun didUpdateProfile(profile: MyProfile) {
+    _profile.value = profile
+  }
+
+  /** 마지막으로 로그인한 소셜 계정 ("카카오 계정으로 로그인"). 모르면 null */
+  val signInLabel: String? get() = AuthService.lastProvider?.let { "${it.displayName} 계정으로 로그인" }
+
   /** 마이페이지의 로그아웃 */
   suspend fun signOut() {
     AuthService.signOut()

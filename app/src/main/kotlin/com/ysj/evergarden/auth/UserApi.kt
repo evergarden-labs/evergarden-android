@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 
 /*
  * 내 정보 · 온보딩 · 닉네임 (evergardenapi.yaml 마이페이지 · 온보딩 태그, iOS `UserAPI.swift`)
- * 마이페이지 기록 현황(stats)은 마이페이지 단계에서 붙여요 — 모르는 키는 무시하니 지금은 빼 둬요.
  */
 
 /** GET /users/me */
@@ -16,9 +15,24 @@ data class MyProfile(
   val nickname: String,
   val profileImageUrl: String? = null,
   val onboardingCompleted: Boolean = false,
+  val stats: MyStats? = null,
 )
 
-/** PATCH /users/me/onboarding 본문. null인 필드는 JSON에서 빠져서 '변경 안 함'이 돼요 */
+/** 마이페이지 기록 현황 (ADR-034 — 기록 · 정원 · 커뮤니티 · 타임캡슐) */
+@Serializable
+data class MyStats(
+  val archiveCount: Int = 0,
+  val tripCount: Int = 0,
+  val visitedRegionCount: Int = 0,
+  val gardenUnlockedCount: Int = 0,
+  val gardenTotalCount: Int = 0,
+  val postCount: Int = 0,
+  val receivedLikeCount: Int = 0,
+  val sealedCapsuleCount: Int = 0,
+  val unlockableCapsuleCount: Int = 0,
+)
+
+/** PATCH /users/me · /users/me/onboarding 본문. null인 필드는 JSON에서 빠져서 '변경 안 함'이 돼요 */
 @Serializable
 data class ProfileUpdateBody(
   val nickname: String? = null,
@@ -46,6 +60,13 @@ object UserApi {
     HttpMethod.PATCH,
     "/users/me/onboarding",
     body = ApiRequest.body(ProfileUpdateBody(nickname, profileMediaId)),
+  )
+
+  /** 프로필 수정 (MY-02). 409 NICKNAME_DUPLICATED. 사진을 기본 이미지로 되돌리는 방법은 없어요 */
+  fun updateMyProfile(body: ProfileUpdateBody) = ApiRequest.of<MyProfile>(
+    HttpMethod.PATCH,
+    "/users/me",
+    body = ApiRequest.body(body),
   )
 
   /** 초기 설정 건너뛰기 (ONB-02). 서버가 '여행자####' 닉네임을 정해 줘요 (ADR-050) */

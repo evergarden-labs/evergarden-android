@@ -309,6 +309,14 @@ object CommunityApi {
   fun userPosts(id: Long, page: Int, size: Int = PageSize.DEFAULT) =
     ApiRequest.page<PostSummary>("/users/$id/posts", Query.page(page, size))
 
+  /** 내가 올린 게시물, 최신순 (COMM-09. 지운 글은 빠져요) */
+  fun myPosts(page: Int, size: Int = PageSize.DEFAULT) =
+    ApiRequest.page<PostSummary>("/users/me/posts", Query.page(page, size))
+
+  /** 내가 좋아요한 게시물, 최근에 누른 순 (COMM-08. 지워진 글은 빠져요) */
+  fun myLikedPosts(page: Int, size: Int = PageSize.DEFAULT) =
+    ApiRequest.page<PostSummary>("/users/me/likes", Query.page(page, size))
+
   /** 내 아카이브 + 함께 만드는 아카이브 (ARCH-03). myRole로 구분 */
   fun myArchives(cursor: String?, size: Int = PageSize.DEFAULT) =
     ApiRequest.cursor<MyArchiveSummary>("/archives", Query.cursor(cursor, size))

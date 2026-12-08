@@ -11,6 +11,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.ysj.evergarden.archive.ArchiveSummary
+import com.ysj.evergarden.auth.MyProfile
 import com.ysj.evergarden.community.PostSummary
 import com.ysj.evergarden.community.SharedArchiveSummary
 import com.ysj.evergarden.community.SharedCourseSummary
@@ -23,6 +24,10 @@ import com.ysj.evergarden.ui.community.PostComposeScreen
 import com.ysj.evergarden.ui.community.PostDetailScreen
 import com.ysj.evergarden.ui.community.PostEditScreen
 import com.ysj.evergarden.ui.community.SharedCourseScreen
+import com.ysj.evergarden.ui.my.LikedPostsScreen
+import com.ysj.evergarden.ui.my.MyPostsScreen
+import com.ysj.evergarden.ui.my.ProfileEditScreen
+import com.ysj.evergarden.ui.my.WithdrawScreen
 import com.ysj.evergarden.ui.planner.AutoArrangeScreen
 import com.ysj.evergarden.ui.planner.NearbyPlacesScreen
 import com.ysj.evergarden.ui.planner.PlaceDetailScreen
@@ -91,6 +96,22 @@ data class ArchiveDetailKey(val summary: ArchiveSummary) : NavKey
 @Serializable
 data object ArchiveCreateKey : NavKey
 
+/** 프로필 수정 (MY-02) */
+@Serializable
+data class ProfileEditKey(val profile: MyProfile) : NavKey
+
+/** 내 게시물 (COMM-09) */
+@Serializable
+data object MyPostsKey : NavKey
+
+/** 좋아요한 게시물 (COMM-08) */
+@Serializable
+data object LikedPostsKey : NavKey
+
+/** 회원 탈퇴 (AUTH-04) */
+@Serializable
+data class WithdrawKey(val profile: MyProfile) : NavKey
+
 val LocalBackStack = staticCompositionLocalOf<NavBackStack<NavKey>> { error("MainNavigation 밖에서는 쓸 수 없어요") }
 
 /**
@@ -126,6 +147,10 @@ fun MainNavigation() {
         entry<SharedArchiveKey> { key -> SharedArchiveScreen(key.postId, key.archive, key.authorName, key.canImport) }
         entry<ArchiveDetailKey> { key -> ArchiveDetailScreen(key.summary) }
         entry<ArchiveCreateKey> { ArchiveCreateScreen() }
+        entry<ProfileEditKey> { key -> ProfileEditScreen(key.profile) }
+        entry<MyPostsKey> { MyPostsScreen() }
+        entry<LikedPostsKey> { LikedPostsScreen() }
+        entry<WithdrawKey> { key -> WithdrawScreen(key.profile) }
       },
     )
   }

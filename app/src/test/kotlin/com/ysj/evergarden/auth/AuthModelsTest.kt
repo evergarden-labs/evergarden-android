@@ -86,4 +86,27 @@ class AuthModelsTest {
     val withPhoto = UserApi.completeOnboarding("바다정원사", 7).body!!.jsonObject
     assertEquals("7", withPhoto["profileMediaId"].toString())
   }
+
+  @Test
+  fun `내 정보는 기록 현황까지 읽고, 없으면 null`() {
+    val profile = ApiJson.decodeFromString(
+      MyProfile.serializer(),
+      """{"userId":1,"nickname":"devuser","onboardingCompleted":true,
+         "stats":{"archiveCount":5,"tripCount":2,"visitedRegionCount":0,"gardenUnlockedCount":3,"gardenTotalCount":16,
+                  "postCount":4,"receivedLikeCount":9,"sealedCapsuleCount":1,"unlockableCapsuleCount":2}}""",
+    )
+    assertEquals(5, profile.stats?.archiveCount)
+    assertEquals(16, profile.stats?.gardenTotalCount)
+    assertEquals(2, profile.stats?.unlockableCapsuleCount)
+    val bare = ApiJson.decodeFromString(MyProfile.serializer(), """{"userId":1,"nickname":"a","onboardingCompleted":true}""")
+    assertNull(bare.stats)
+  }
+
+  @Test
+  fun `프로필 수정은 바꾼 것만 보내요`() {
+    val photoOnly = UserApi.updateMyProfile(ProfileUpdateBody(profileMediaId = 7)).body!!.jsonObject
+    assertEquals(setOf("profileMediaId"), photoOnly.keys)
+    val nicknameOnly = UserApi.updateMyProfile(ProfileUpdateBody(nickname = "바다정원사")).body!!.jsonObject
+    assertEquals(setOf("nickname"), nicknameOnly.keys)
+  }
 }
