@@ -15,6 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.ysj.evergarden.notification.NotificationApi
+import com.ysj.evergarden.notification.UnreadNotifications
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +57,15 @@ fun MainTabsScreen() {
     }
   }
 
+  // 탭 화면이 보일 때마다 (앱이 다시 앞으로 오거나 쌓인 화면에서 돌아올 때) 안 읽은 알림 개수를 새로 받아요
+  val scope = rememberCoroutineScope()
+  LifecycleResumeEffect(Unit) {
+    val job = scope.launch { UnreadNotifications.refresh() }
+    onPauseOrDispose { job.cancel() }
+  }
+  val unread by UnreadNotifications.count.collectAsState()
+  val badges = NotificationApi.badgeText(unread)?.let { mapOf(GardenTab.MY_MENU to it) } ?: emptyMap()
+
   Box(modifier = Modifier.fillMaxSize()) {
     when (selected) {
       GardenTab.GARDEN -> PlaceholderTab(GardenTab.GARDEN, "정원", "다녀온 지역에서 식물이 자라는 곳이에요.")
@@ -64,6 +79,7 @@ fun MainTabsScreen() {
     EGBottomBar(
       selected = selected,
       onSelect = { selected = it },
+      badges = badges,
       modifier = Modifier.align(Alignment.BottomCenter),
     )
   }

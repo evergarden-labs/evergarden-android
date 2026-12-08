@@ -336,6 +336,13 @@ object ArchiveApi {
   /** 만들기 (ARCH-01). 403 NOT_RESOURCE_OWNER · 404 TRIP_NOT_FOUND · 409 TRIP_ARCHIVE_ALREADY_LINKED */
   fun create(body: ArchiveCreateBody) = ApiRequest.of<ArchiveDetail>(HttpMethod.POST, "/archives", body = ApiRequest.body(body))
 
+  /** 공동 편집 초대 수락. 403 NOT_COLLABORATOR · 409 COLLABORATION_CLOSED · ALREADY_COLLABORATOR */
+  fun acceptCollaboration(archiveId: Long) =
+    ApiRequest.of<Collaborator>(HttpMethod.POST, "/archives/$archiveId/collaborators/me/accept")
+
+  /** 공동 편집 초대 거절 — 서버에서 초대가 지워져요. 409 ALREADY_COLLABORATOR (이미 수락했으면 나가기를 써야 해요) */
+  fun declineCollaboration(archiveId: Long) = ApiRequest.execute(HttpMethod.POST, "/archives/$archiveId/collaborators/me/decline")
+
   /** 상세 (ARCH-05). 403 NOT_RESOURCE_OWNER(참여자 아님) · 404 ARCHIVE_NOT_FOUND */
   fun archive(id: Long) = ApiRequest.of<ArchiveDetail>(HttpMethod.GET, "/archives/$id")
 
