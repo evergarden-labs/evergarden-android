@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +57,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ysj.evergarden.R
+import com.ysj.evergarden.app.AppSession
 import com.ysj.evergarden.archive.ArchiveApi
 import com.ysj.evergarden.archive.ArchiveDecoration
 import com.ysj.evergarden.archive.ArchiveDetail
@@ -63,6 +65,8 @@ import com.ysj.evergarden.archive.ArchiveDetailStyle
 import com.ysj.evergarden.archive.ArchiveItem
 import com.ysj.evergarden.archive.ArchivePage
 import com.ysj.evergarden.archive.ArchivePaging
+import com.ysj.evergarden.archive.ArchiveRealtime
+import com.ysj.evergarden.archive.ArchiveRealtimeEvent
 import com.ysj.evergarden.archive.ArchiveSlots
 import com.ysj.evergarden.archive.ArchiveSummary
 import com.ysj.evergarden.archive.ArchiveText
@@ -92,7 +96,8 @@ import kotlinx.coroutines.launch
  * - 목록에서 받은 요약으로 머리띠를 먼저 그리고, 상세를 받으면 쪽을 채워요
  * - 사진 주소는 1시간 뒤 만료되는 서명 주소라 화면에 들어올 때마다 새로 받아요
  * - 사진 넣기도 여기서 — 테마 장수에 맞는 쪽 · 자리로 담고, 다시 받아서 새 사진이 있는 쪽으로 넘겨요
- * - 꾸미기 · 설정도 이 상태를 함께 써요. 함께 만들기 · 실시간은 다음 단계
+ * - 꾸미기 · 설정 · 함께 꾸미는 사람도 이 상태를 함께 써요
+ * - 공동 편집 중(OPEN)이면 실시간 연결로 다른 사람이 바꾼 것을 바로 받아 그려요 (ARCH-12)
  */
 class ArchiveDetailViewModel(
   private var summary: ArchiveSummary,
@@ -122,6 +127,17 @@ class ArchiveDetailViewModel(
   private val _messages = Channel<String>(Channel.BUFFERED)
   val messages = _messages.receiveAsFlow()
 
+  // 실시간 공동 편집
+
+  val realtime = ArchiveRealtime(archiveId).also { realtime ->
+    realtime.onEvent = ::handleRealtime
+    realtime.onResync = { load() }
+  }
+  /** 다른 사람이 방금 바꾼 것 — 내가 고르고 있던 거면 꾸미기에서 알려요 */
+  var remoteNotice by mutableStateOf<RemoteNotice?>(null)
+    private set
+  val myUserId get() = AppSession.profile.value?.userId
+
   init {
     if (created != null) {
       apply(created)
@@ -147,6 +163,9 @@ class ArchiveDetailViewModel(
   val subtitle: String
     get() = detail?.let { ArchiveText.subtitle(it.startDate, it.endDate, it.items) }
       ?: listOfNotNull(ArchiveText.period(summary.startDate, summary.endDate), "사진 ${summary.itemCount}").joinToString(" · ")
+
+  /** 지금 접속해 있는 사람 수 (나 포함) */
+  val liveEditorCount get() = realtime.activeEditors.size
 
   /** 함께하는 사람 — 나간 사람은 빼요 */
   val members get() = detail?.collaborators.orEmpty().filter { it.status == CollaboratorStatus.JOINED }
@@ -220,7 +239,69 @@ class ArchiveDetailViewModel(
   }
 
   fun retryUpload() = addMedia(lastPicked)
+
+  // 실시간
+
+  /** 공동 편집 중일 때만 붙어요. 화면을 떠나거나 끝나면 끊어요 */
+  fun syncRealtime(status: CollaborationStatus?) {
+    if (status == CollaborationStatus.OPEN) realtime.start(viewModelScope) else realtime.stop()
+  }
+
+  fun stopRealtime() = realtime.stop()
+
+  fun clearRemoteNotice() {
+    remoteNotice = null
+  }
+
+  private fun handleRealtime(event: ArchiveRealtimeEvent) {
+    val fromOther = event.actor?.userId != null && event.actor.userId != myUserId
+    when (val kind = event.kind) {
+      is ArchiveRealtimeEvent.Kind.ItemsAdded -> {
+        val detail = detail ?: return
+        val known = detail.items.map { it.itemId }.toSet()
+        val fresh = kind.items.filterNot { it.itemId in known }
+        if (fresh.isNotEmpty()) apply(detail.copy(items = (detail.items + fresh).sortedBy { it.sortOrder }))
+      }
+      is ArchiveRealtimeEvent.Kind.ItemUpdated -> {
+        replaceItem(kind.item)
+        if (fromOther) remoteNotice = RemoteNotice(event.actor!!.nickname, itemId = kind.item.itemId)
+      }
+      is ArchiveRealtimeEvent.Kind.ItemRemoved -> {
+        val detail = detail ?: return
+        apply(detail.copy(items = detail.items.filterNot { it.itemId == kind.itemId }))
+      }
+      is ArchiveRealtimeEvent.Kind.LayoutReplaced -> {
+        val detail = detail ?: return
+        apply(detail.copy(items = kind.items.sortedBy { it.sortOrder }))
+      }
+      is ArchiveRealtimeEvent.Kind.DecorationAdded -> upsertDecoration(kind.decoration)
+      is ArchiveRealtimeEvent.Kind.DecorationUpdated -> {
+        upsertDecoration(kind.decoration)
+        if (fromOther) remoteNotice = RemoteNotice(event.actor!!.nickname, decorationId = kind.decoration.decorationId)
+      }
+      is ArchiveRealtimeEvent.Kind.DecorationRemoved -> removeDecoration(kind.decorationId)
+      ArchiveRealtimeEvent.Kind.CoverChanged, ArchiveRealtimeEvent.Kind.ArchiveUpdated ->
+        if (fromOther) viewModelScope.launch { load() }
+      ArchiveRealtimeEvent.Kind.CollaborationClosed -> {
+        realtime.stop()
+        viewModelScope.launch { load() }
+      }
+      is ArchiveRealtimeEvent.Kind.EditorJoined -> {
+        // 새로 들어온 사람이면 참여자 목록을 다시 받아요
+        val joined = detail?.collaborators.orEmpty().any { it.userId == kind.editor.userId && it.status == CollaboratorStatus.JOINED }
+        if (!joined) viewModelScope.launch { load() }
+      }
+      is ArchiveRealtimeEvent.Kind.EditorLeft -> Unit
+    }
+  }
+
+  override fun onCleared() {
+    realtime.stop()
+  }
 }
+
+/** 다른 사람이 방금 바꾼 사진(itemId) 또는 스티커(decorationId) — 같은 내용이 또 와도 새 알림이라 data class가 아니에요 */
+class RemoteNotice(val nickname: String, val itemId: Long? = null, val decorationId: Long? = null)
 
 private val Cream = Color(0xFFFFF1DC)
 private val Ink = Color(0xFF2E1D12)
@@ -250,6 +331,9 @@ fun ArchiveDetailScreen(archive: ArchiveSummary) {
   LaunchedEffect(viewModel) { viewModel.load() }
   LaunchedEffect(viewModel) { viewModel.messages.collect { toast.show(it) } }
   LaunchedEffect(Unit) { ArchiveEvents.takeDetailMessage()?.let { toast.show(it) } }
+  // 공동 편집 중이면 실시간 연결 — 화면을 떠나면 끊어요
+  LaunchedEffect(viewModel, viewModel.detail?.collaborationStatus) { viewModel.syncRealtime(viewModel.detail?.collaborationStatus) }
+  DisposableEffect(viewModel) { onDispose { viewModel.stopRealtime() } }
 
   Box(
     Modifier
@@ -332,7 +416,16 @@ fun ArchiveDetailScreen(archive: ArchiveSummary) {
     }
     when (mode) {
       DetailMode.VIEW -> Unit
-      DetailMode.EDIT -> ArchiveEditScreen(viewModel) { mode = DetailMode.VIEW }
+      DetailMode.EDIT -> ArchiveEditScreen(
+        viewModel,
+        onDone = { mode = DetailMode.VIEW },
+        // 공동 편집에서 나감 → 내 목록에서 빠져요
+        onLeft = {
+          mode = DetailMode.VIEW
+          ArchiveEvents.changed()
+          backStack.removeLastOrNull()
+        },
+      )
       DetailMode.SETTINGS -> ArchiveSettingsScreen(
         viewModel,
         onClose = { mode = DetailMode.VIEW },
@@ -458,7 +551,6 @@ private fun DetailHeader(
   }
 }
 
-private val AvatarColors = listOf(Color(0xFFF4A9A3), Color(0xFF8CC47E), Color(0xFFF9D58C))
 
 @Composable
 private fun HeaderChips(viewModel: ArchiveDetailViewModel, onTrip: (Long) -> Unit) {
@@ -494,9 +586,9 @@ private fun HeaderChips(viewModel: ArchiveDetailViewModel, onTrip: (Long) -> Uni
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Row(horizontalArrangement = Arrangement.spacedBy((-6).dp), modifier = Modifier.clearAndSetSemantics {}) {
-          members.take(3).forEachIndexed { index, member ->
+          members.take(3).forEach { member ->
             Box(
-              Modifier.size(22.dp).background(AvatarColors[index % AvatarColors.size], CircleShape).border(2.dp, Cream, CircleShape),
+              Modifier.size(22.dp).background(ArchiveMemberColors.color(member.userId), CircleShape).border(2.dp, Cream, CircleShape),
               contentAlignment = Alignment.Center,
             ) { Text(member.nickname.take(1), style = EGFont.body(10.sp, FontWeight.Bold), color = Brown) }
           }
