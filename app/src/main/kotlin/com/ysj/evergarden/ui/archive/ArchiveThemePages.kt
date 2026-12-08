@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.rotate
@@ -71,7 +72,7 @@ import java.time.LocalDate
  * 디자인 쪽 폭(362)을 기준으로 실제 폭에 맞춰 크기를 키우고 줄여요.
  * [d] 길이, [t] 글자 크기 (글꼴 크기 설정과 상관없이 쪽에 맞춰요)
  */
-private class PageScale(val scale: Float, private val density: Density) {
+internal class PageScale(val scale: Float, private val density: Density) {
   fun d(value: Float): Dp = (value * scale).dp
   fun t(value: Float): TextUnit = with(density) { d(value).toSp() }
 }
@@ -97,6 +98,12 @@ fun ArchivePageView(
   modifier: Modifier = Modifier,
   /** 빈 쪽 안내 둘째 줄 ('꾸미기'가 없는 미리보기에선 다르게) */
   emptyHint: String = "'꾸미기'에서 첫 사진을 담아 보세요",
+  /** 꾸미기에서 고른 사진 (책 · 앨범) — 빨간 점선 */
+  selectedId: Long? = null,
+  /** 꾸미기의 자유 배치 — 배경만 그리고 사진 · 스티커는 꾸미기 화면이 직접 그려요 */
+  backgroundOnly: Boolean = false,
+  /** 꾸미기에선 스티커를 위 층에서 따로 그리고 만져요 */
+  showsStickers: Boolean = true,
 ) {
   val density = LocalDensity.current
   BoxWithConstraints(
@@ -108,18 +115,38 @@ fun ArchivePageView(
     val width = maxWidth
     val height = maxHeight
     when (theme) {
-      ArchiveTheme.BOOK -> BookPage(page, s, emptyHint, onOpen)
-      ArchiveTheme.ALBUM -> AlbumPage(page, ArchiveCover.of(designKey), startDate, s, emptyHint, onOpen)
-      ArchiveTheme.POLAROID -> PolaroidPage(page, PolaroidFrame.of(designKey), width, height, s, emptyHint, onOpen)
-      ArchiveTheme.SCRAPBOOK -> ScrapbookPage(page, ScrapTape.of(designKey), width, height, s, emptyHint, onOpen)
+      ArchiveTheme.BOOK -> BookPage(page, s, emptyHint, selectedId, onOpen)
+      ArchiveTheme.ALBUM -> AlbumPage(page, ArchiveCover.of(designKey), startDate, s, emptyHint, selectedId, onOpen)
+      ArchiveTheme.POLAROID ->
+        PolaroidPage(if (backgroundOnly) page.copy(items = emptyList()) else page, PolaroidFrame.of(designKey), width, height, s, emptyHint.takeUnless { backgroundOnly }, onOpen)
+      ArchiveTheme.SCRAPBOOK ->
+        ScrapbookPage(if (backgroundOnly) page.copy(items = emptyList()) else page, ScrapTape.of(designKey), width, height, s, emptyHint.takeUnless { backgroundOnly }, onOpen)
     }
-    StickerLayer(page.decorations, width, height)
+    if (showsStickers && !backgroundOnly) StickerLayer(page.decorations, width, height)
   }
 }
 
 private fun Modifier.openable(item: ArchiveItem, onOpen: (ArchiveItem) -> Unit) =
   clickable(role = Role.Image, onClickLabel = "크게 보기") { onOpen(item) }
     .semantics { contentDescription = item.spokenLabel }
+
+/** 꾸미기에서 고른 사진 표시 — 빨간 점선 */
+internal fun Modifier.selectionOutline(selected: Boolean, inset: Dp = 6.dp) =
+  if (!selected) this else drawWithContent {
+    drawContent()
+    val pad = inset.toPx()
+    drawRect(
+      SelectionRed,
+      topLeft = androidx.compose.ui.geometry.Offset(-pad, -pad),
+      size = androidx.compose.ui.geometry.Size(size.width + pad * 2, size.height + pad * 2),
+      style = androidx.compose.ui.graphics.drawscope.Stroke(
+        width = 3.dp.toPx(),
+        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 4.dp.toPx())),
+      ),
+    )
+  }
+
+internal val SelectionRed = Color(0xFFC2554B)
 
 /** 아래로 어긋난 그림자 판 (디자인의 두꺼운 바닥) */
 private fun Modifier.dropPlate(color: Color, shape: androidx.compose.ui.graphics.Shape, depth: Dp = 5.dp) =
@@ -131,7 +158,7 @@ private fun Modifier.dropPlate(color: Color, shape: androidx.compose.ui.graphics
 // 책
 
 @Composable
-private fun BookPage(page: ArchivePage, s: PageScale, emptyHint: String, onOpen: (ArchiveItem) -> Unit) {
+private fun BookPage(page: ArchivePage, s: PageScale, emptyHint: String, selectedId: Long?, onOpen: (ArchiveItem) -> Unit) {
   val item = page.items.firstOrNull()
   val shape = RoundedCornerShape(topStart = s.d(4f), bottomStart = s.d(4f), topEnd = s.d(10f), bottomEnd = s.d(10f))
   Box(Modifier.fillMaxSize()) {
@@ -169,6 +196,7 @@ private fun BookPage(page: ArchivePage, s: PageScale, emptyHint: String, onOpen:
               .padding(top = s.d(4f))
               .fillMaxWidth()
               .height(bookPhotoHeight(item, s))
+              .selectionOutline(item.itemId == selectedId)
               .openable(item, onOpen),
           ) {
             ArchiveMediaThumb(item.media, Modifier.fillMaxSize().border(2.dp, Ink))
@@ -287,6 +315,7 @@ private fun AlbumPage(
   startDate: LocalDate?,
   s: PageScale,
   emptyHint: String,
+  selectedId: Long?,
   onOpen: (ArchiveItem) -> Unit,
 ) {
   val shape = RoundedCornerShape(topStart = s.d(4f), bottomStart = s.d(4f), topEnd = s.d(12f), bottomEnd = s.d(12f))
@@ -317,7 +346,7 @@ private fun AlbumPage(
       } else {
         page.items.chunked(2).forEach { row ->
           Row(horizontalArrangement = Arrangement.spacedBy(s.d(10f))) {
-            row.forEach { item -> AlbumPocket(item, s, captionInk, onOpen, Modifier.weight(1f)) }
+            row.forEach { item -> AlbumPocket(item, s, captionInk, item.itemId == selectedId, onOpen, Modifier.weight(1f)) }
             if (row.size == 1) Spacer(Modifier.weight(1f))
           }
         }
@@ -337,9 +366,9 @@ private val VinylShine = Brush.linearGradient(
 
 /** 비닐 포켓 한 칸 + 아래 캡션 */
 @Composable
-private fun AlbumPocket(item: ArchiveItem, s: PageScale, captionInk: Color, onOpen: (ArchiveItem) -> Unit, modifier: Modifier) {
+private fun AlbumPocket(item: ArchiveItem, s: PageScale, captionInk: Color, selected: Boolean, onOpen: (ArchiveItem) -> Unit, modifier: Modifier) {
   Column(modifier.openable(item, onOpen), verticalArrangement = Arrangement.spacedBy(s.d(5f))) {
-    Box {
+    Box(Modifier.selectionOutline(selected, 3.dp)) {
       Box(
         Modifier
           .fillMaxWidth()
@@ -396,7 +425,7 @@ private fun PolaroidPage(
   width: Dp,
   height: Dp,
   s: PageScale,
-  emptyHint: String,
+  emptyHint: String?,
   onOpen: (ArchiveItem) -> Unit,
 ) {
   val shape = RoundedCornerShape(s.d(14f))
@@ -408,7 +437,7 @@ private fun PolaroidPage(
       .background(Color(0xFFF5F1EA))
       .archiveTiled(ArchiveBackdrop.WALL.image),
   ) {
-    if (page.items.isEmpty()) EmptyPageText(s, dark = false, hint = emptyHint, modifier = Modifier.padding(s.d(24f)))
+    if (page.items.isEmpty() && emptyHint != null) EmptyPageText(s, dark = false, hint = emptyHint, modifier = Modifier.padding(s.d(24f)))
     page.items.forEachIndexed { index, item ->
       val layout = ArchiveSlots.placed(item, index, ArchiveTheme.POLAROID)
       PolaroidCard(
@@ -428,7 +457,7 @@ private fun PolaroidPage(
 
 /** 고른 틀 그림 안에 사진, 아래 여백에 캡션, 위에 집게 */
 @Composable
-private fun PolaroidCard(item: ArchiveItem, frame: PolaroidFrame, width: Dp, s: PageScale, modifier: Modifier) {
+internal fun PolaroidCard(item: ArchiveItem, frame: PolaroidFrame, width: Dp, s: PageScale, modifier: Modifier) {
   val height = width / PolaroidFrame.ASPECT
   Box(modifier.size(width, height)) {
     ArchiveMediaThumb(
@@ -468,7 +497,7 @@ private fun ScrapbookPage(
   width: Dp,
   height: Dp,
   s: PageScale,
-  emptyHint: String,
+  emptyHint: String?,
   onOpen: (ArchiveItem) -> Unit,
 ) {
   val shape = RoundedCornerShape(s.d(10f))
@@ -480,7 +509,7 @@ private fun ScrapbookPage(
       .background(Color(0xFFCFA270))
       .archiveTiled(ArchiveBackdrop.CORK.image),
   ) {
-    if (page.items.isEmpty()) EmptyPageText(s, dark = false, hint = emptyHint, modifier = Modifier.padding(s.d(24f)))
+    if (page.items.isEmpty() && emptyHint != null) EmptyPageText(s, dark = false, hint = emptyHint, modifier = Modifier.padding(s.d(24f)))
     page.items.forEachIndexed { index, item ->
       val layout = ArchiveSlots.placed(item, index, ArchiveTheme.SCRAPBOOK)
       ScrapCard(
@@ -501,7 +530,7 @@ private fun ScrapbookPage(
 
 /** 흰 테두리 사진 + 테이프 + 찢은 종이 캡션 */
 @Composable
-private fun ScrapCard(item: ArchiveItem, tape: ScrapTape, width: Dp, photoHeight: Dp, s: PageScale, modifier: Modifier) {
+internal fun ScrapCard(item: ArchiveItem, tape: ScrapTape, width: Dp, photoHeight: Dp, s: PageScale, modifier: Modifier) {
   Column(modifier.width(width)) {
     Box {
       Box(
