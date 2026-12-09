@@ -73,6 +73,7 @@ import com.ysj.evergarden.designsystem.EGButtonSize
 import com.ysj.evergarden.designsystem.EGCardStyle
 import com.ysj.evergarden.designsystem.EGChip
 import com.ysj.evergarden.designsystem.EGChipStyle
+import com.ysj.evergarden.designsystem.EGEmptyStateTop
 import com.ysj.evergarden.designsystem.EGEmptyStateView
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
@@ -302,7 +303,7 @@ fun CommunityFeedScreen() {
         ) {
           if (viewModel.posts.isEmpty()) {
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
-              EGEmptyStateView(emptyTitle(viewModel), emptyMessage(viewModel), Modifier.height(460.dp))
+              EGEmptyStateView(emptyTitle(viewModel), emptyMessage(viewModel), Modifier.padding(top = EGEmptyStateTop))
             }
           } else {
             LazyColumn(

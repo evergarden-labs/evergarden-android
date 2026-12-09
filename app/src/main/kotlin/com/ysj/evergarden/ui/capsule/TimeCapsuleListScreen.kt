@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -58,7 +59,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.SubcomposeAsyncImage
 import com.ysj.evergarden.R
-import com.ysj.evergarden.capsule.CapsuleArt
 import com.ysj.evergarden.capsule.CapsuleText
 import com.ysj.evergarden.capsule.CapsuleUnlockType
 import com.ysj.evergarden.capsule.CapsuleUnlockWatcher
@@ -80,6 +80,7 @@ import com.ysj.evergarden.network.CursorMeta
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.TimeCapsuleCreateKey
 import com.ysj.evergarden.ui.TimeCapsuleDetailKey
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
@@ -172,13 +173,34 @@ class TimeCapsuleListViewModel : ViewModel() {
   }
 }
 
+// 글자 · 등불과 겹치지 않는 자리 (제목 오른쪽, 설명 아래)
 private val listStars = listOf(
-  SkyStar(46f / 390, 120.dp, 4.dp, false), SkyStar(92f / 390, 76.dp, 6.dp, false), SkyStar(300f / 390, 90.dp, 4.dp, false),
-  SkyStar(330f / 390, 150.dp, 6.dp, true), SkyStar(262f / 390, 196.dp, 4.dp, false), SkyStar(70f / 390, 200.dp, 4.dp, true),
+  SkyStar(172f / 390, 50.dp, 4.dp, false), SkyStar(226f / 390, 70.dp, 6.dp, false), SkyStar(262f / 390, 132.dp, 4.dp, true),
+  SkyStar(40f / 390, 168.dp, 4.dp, true), SkyStar(190f / 390, 166.dp, 4.dp, false), SkyStar(360f / 390, 172.dp, 6.dp, false),
 )
 
-/** 밤하늘 높이 (디자인 캔버스 기준, 화면 맨 위부터) */
-private val SKY_HEIGHT = 270.dp
+/** 밤하늘 최소 높이 (화면 맨 위부터). 글자가 커지면 그만큼 더 길어져요 */
+private val SKY_HEIGHT = 190.dp
+
+/** 등불 원본 그림의 가로 픽셀 수 */
+private const val LANTERN_PX = 78
+
+/**
+ * 등불 — 픽셀 그림이라 원본을 2배 · 3배처럼 딱 떨어지는 배율로만 키워요.
+ * (3.5배처럼 어중간하면 어떤 픽셀은 3칸, 어떤 픽셀은 4칸이 되어 테두리가 깨져 보여요)
+ */
+@Composable
+private fun Lantern(modifier: Modifier = Modifier) {
+  val density = LocalDensity.current
+  val scale = with(density) { (66.dp.toPx() / LANTERN_PX).roundToInt().coerceAtLeast(1) }
+  Image(
+    ImageBitmap.imageResource(R.drawable.capsule_lantern),
+    contentDescription = null,
+    filterQuality = FilterQuality.None,
+    contentScale = ContentScale.FillWidth,
+    modifier = modifier.width(with(density) { (LANTERN_PX * scale).toDp() }),
+  )
+}
 
 /**
  * 타임캡슐 탭 (iOS `TimeCapsuleListView`, TC-02 · TC-06)
@@ -223,24 +245,23 @@ fun TimeCapsuleListScreen() {
     PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
       Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         // 화면 맨 위(상태 표시줄 뒤)부터 밤하늘 — 띠가 있으면 그만큼 더 길어져요
-        Box(Modifier.fillMaxWidth().heightIn(min = SKY_HEIGHT)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = SKY_HEIGHT).clipToBounds()) {
           NightSky(listStars, Modifier.matchParentSize())
-          Image(
-            ImageBitmap.imageResource(R.drawable.capsule_lantern),
-            contentDescription = null,
-            filterQuality = FilterQuality.None,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 28.dp, top = 70.dp).width(104.dp),
+          Lantern(
+            Modifier
+              .align(Alignment.TopEnd)
+              .windowInsetsPadding(WindowInsets.statusBars)
+              .padding(end = 28.dp, top = 14.dp),
           )
           Column(
             Modifier
               .fillMaxWidth()
               .windowInsetsPadding(WindowInsets.statusBars)
-              .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 30.dp),
+              .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 22.dp),
           ) {
             Header()
-            Spacer(Modifier.height(36.dp))
             if (viewModel.phase == TimeCapsuleListViewModel.Phase.LOADED && viewModel.unlockableCount > 0) {
+              Spacer(Modifier.height(18.dp))
               UnlockableBanner(viewModel.unlockableCount) {
                 val first = viewModel.firstUnlockable
                 if (viewModel.unlockableCount == 1 && first != null) openDetail(first.capsuleId) else viewModel.tab = CapsuleListTab.SEALED
@@ -380,8 +401,9 @@ private fun Empty(tab: CapsuleListTab) {
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
+    // 나무 배경을 지운 새싹 병 (목록 카드의 썸네일은 배경 있는 그림 그대로)
     Image(
-      ImageBitmap.imageResource(CapsuleArt.SEED),
+      ImageBitmap.imageResource(R.drawable.capsule_jar_seed_clear),
       contentDescription = null,
       filterQuality = FilterQuality.None,
       contentScale = ContentScale.Fit,
