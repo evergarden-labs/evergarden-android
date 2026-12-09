@@ -4,6 +4,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.ysj.evergarden.R
@@ -26,16 +28,29 @@ object EGFont {
     Font(R.font.gaegu_bold, FontWeight.Bold),
   )
 
+  /**
+   * 한국어를 어절(띄어쓰기) 단위로 줄바꿈해요. 좁은 폰에서 "눌 / 러 주세요"처럼 글자 중간에서 끊기지 않게.
+   * 글의 언어를 알아야 동작해서 폰 언어가 영어여도 한국어로 알려 줘요. (안드로이드 13부터, 그 아래는 예전처럼)
+   */
+  private val koreanBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
+  private val korean = LocaleList("ko-KR")
+
   /** Jua — 제목 · 버튼용 둥근 글꼴 */
-  fun display(size: TextUnit) = TextStyle(fontFamily = jua, fontSize = size)
+  fun display(size: TextUnit) = TextStyle(fontFamily = jua, fontSize = size, localeList = korean, lineBreak = koreanBreak)
 
   /** Noto Sans KR — 본문용 */
   fun body(size: TextUnit, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = notoSansKR, fontSize = size, fontWeight = weight)
+    TextStyle(fontFamily = notoSansKR, fontSize = size, fontWeight = weight, localeList = korean, lineBreak = koreanBreak)
 
   /** Gaegu — 손글씨 (아카이브 책 테마 캡션) */
   fun handwriting(size: TextUnit, bold: Boolean = false) =
-    TextStyle(fontFamily = gaegu, fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+    TextStyle(
+      fontFamily = gaegu,
+      fontSize = size,
+      fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+      localeList = korean,
+      lineBreak = koreanBreak,
+    )
 }
 
 /** 자주 쓰는 크기 (디자인 캔버스 기준, iOS `Font.egXxx`와 같은 이름) */

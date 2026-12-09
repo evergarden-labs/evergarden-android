@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -123,13 +124,14 @@ private fun BottomBarItem(
         CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
       }
     }
+    // 좁은 폰 · 큰 글씨에서 'COMMUNITY'가 잘리지 않게, 칸에 안 들어가면 글자를 조금씩 줄여요
     Text(
       text = tab.label,
       style = EGFont.body(9.5.sp, FontWeight.Bold),
       letterSpacing = 0.2.sp,
       color = if (isSelected) EG.navActive else EG.navInactive,
       maxLines = 1,
-      softWrap = false,
+      autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 9.5.sp, stepSize = 0.25.sp),
       textAlign = TextAlign.Center,
       modifier = Modifier.padding(top = 5.dp),
     )

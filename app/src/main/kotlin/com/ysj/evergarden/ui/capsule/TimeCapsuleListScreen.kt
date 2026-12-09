@@ -80,7 +80,6 @@ import com.ysj.evergarden.network.CursorMeta
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.TimeCapsuleCreateKey
 import com.ysj.evergarden.ui.TimeCapsuleDetailKey
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
@@ -185,6 +184,10 @@ private val SKY_HEIGHT = 190.dp
 /** 등불 원본 그림의 가로 픽셀 수 */
 private const val LANTERN_PX = 78
 
+/** 등불 최대 너비 · 오른쪽 여백. 제목 · 설명은 이만큼 오른쪽을 비워 둬요 */
+private val LANTERN_MAX = 66.dp
+private val LANTERN_END = 28.dp
+
 /**
  * 등불 — 픽셀 그림이라 원본을 2배 · 3배처럼 딱 떨어지는 배율로만 키워요.
  * (3.5배처럼 어중간하면 어떤 픽셀은 3칸, 어떤 픽셀은 4칸이 되어 테두리가 깨져 보여요)
@@ -192,7 +195,8 @@ private const val LANTERN_PX = 78
 @Composable
 private fun Lantern(modifier: Modifier = Modifier) {
   val density = LocalDensity.current
-  val scale = with(density) { (66.dp.toPx() / LANTERN_PX).roundToInt().coerceAtLeast(1) }
+  // 내림 — 어떤 폰에서도 LANTERN_MAX를 넘지 않아서 설명 글자와 겹치지 않아요
+  val scale = with(density) { (LANTERN_MAX.toPx() / LANTERN_PX).toInt().coerceAtLeast(1) }
   Image(
     ImageBitmap.imageResource(R.drawable.capsule_lantern),
     contentDescription = null,
@@ -251,7 +255,7 @@ fun TimeCapsuleListScreen() {
             Modifier
               .align(Alignment.TopEnd)
               .windowInsetsPadding(WindowInsets.statusBars)
-              .padding(end = 28.dp, top = 14.dp),
+              .padding(end = LANTERN_END, top = 14.dp),
           )
           Column(
             Modifier
@@ -259,7 +263,8 @@ fun TimeCapsuleListScreen() {
               .windowInsetsPadding(WindowInsets.statusBars)
               .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 22.dp),
           ) {
-            Header()
+            // 등불 자리(오른쪽 여백 20dp 바깥 부분 + 8dp 틈)만큼 글자 칸을 좁혀요
+            Header(Modifier.padding(end = LANTERN_MAX + LANTERN_END - 20.dp + 8.dp))
             if (viewModel.phase == TimeCapsuleListViewModel.Phase.LOADED && viewModel.unlockableCount > 0) {
               Spacer(Modifier.height(18.dp))
               UnlockableBanner(viewModel.unlockableCount) {
@@ -318,8 +323,8 @@ fun TimeCapsuleListScreen() {
 }
 
 @Composable
-private fun Header() {
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Header(modifier: Modifier = Modifier) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text("타임캡슐", style = EGFont.display(32.sp), color = CapsuleColor.skyText, modifier = Modifier.semantics { heading() })
     Text(
       "날짜가 되거나 그 장소에 가면\n미래의 나 · 소중한 사람에게 열려요",

@@ -40,8 +40,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -132,8 +130,8 @@ fun LoginScreen() {
   }
 }
 
-/** 이보다 세로가 짧으면 줄인 배치 (Pixel 8은 약 915dp, 갤럭시 A7은 약 740dp) */
-private val COMPACT_HEIGHT = 800.dp
+/** 이보다 세로가 짧으면 줄인 배치 (Pixel 8 약 915dp, 갤럭시 S 기본 약 780dp, 갤럭시 A7 약 740dp) */
+private val COMPACT_HEIGHT = 760.dp
 
 /** 시트 위쪽 둥근 모서리 — 그 뒤로도 정원 그림이 보이게 그림을 이만큼 더 길게 */
 private val SHEET_CORNER = 32.dp
@@ -151,12 +149,6 @@ private enum class LoginMetrics(
   Regular(logo = 58.sp, sheetTop = 72.dp, buttonGap = 14.dp, captionTop = 24.dp, mascotWidth = 104.dp, mascotOverhang = 64.dp),
   Compact(logo = 48.sp, sheetTop = 54.dp, buttonGap = 10.dp, captionTop = 16.dp, mascotWidth = 80.dp, mascotOverhang = 48.dp),
 }
-
-/** 한국어를 어절 단위로 줄바꿈 ("가능해 / 요."처럼 끊기지 않게, 안드로이드 13부터) */
-private val PhraseBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
-
-/** 어절 줄바꿈은 글의 언어를 알아야 해요 (폰 언어가 영어여도 한국어로) */
-private val Korean = LocaleList("ko-KR")
 
 @Composable
 private fun TitleBlock(metrics: LoginMetrics, modifier: Modifier = Modifier) {
@@ -228,14 +220,14 @@ private fun LoginSheet(
           withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("계정 복구") }
           append("가 가능해요.")
         },
-        style = EGType.caption.copy(lineHeight = 20.sp, lineBreak = PhraseBreak, localeList = Korean),
+        style = EGType.caption.copy(lineHeight = 20.sp),
         color = EG.textSecondary,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = metrics.captionTop),
       )
       Text(
         LegalLinks.consentNotice(),
-        style = EGType.captionSmall.copy(lineBreak = PhraseBreak, localeList = Korean),
+        style = EGType.captionSmall,
         color = EG.textSecondary,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = 14.dp),

@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -317,9 +318,12 @@ private fun Panel(
           modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
+        // 좁은 폰에서는 두 줄로 깨지지 않게 한 줄 안에서 글자를 조금 줄여요
         Text(
           if (photo.hasPhoto) "사진 바꾸기" else "프로필 사진 선택 (선택)",
           style = EGFont.body(14.sp, FontWeight.Bold),
+          maxLines = 1,
+          autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
         )
       }
     }
