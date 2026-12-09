@@ -57,6 +57,7 @@ import com.ysj.evergarden.designsystem.EGButton
 import com.ysj.evergarden.designsystem.EGButtonRole
 import com.ysj.evergarden.designsystem.EGButtonSize
 import com.ysj.evergarden.designsystem.EGCardStyle
+import com.ysj.evergarden.designsystem.EGEmptyStateTop
 import com.ysj.evergarden.designsystem.EGEmptyStateView
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFlowRow
@@ -239,7 +240,7 @@ fun PlannerListScreen(viewModel: PlannerListViewModel = viewModel()) {
           if (viewModel.trips.isEmpty()) {
             // 당겨서 새로고침이 되도록 스크롤 가능한 칸 안에
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
-              EGEmptyStateView("아직 여행 계획이 없어요", "여행지와 기간을 정해서\n첫 일정을 만들어 보세요.", Modifier.height(480.dp)) {
+              EGEmptyStateView("아직 여행 계획이 없어요", "여행지와 기간을 정해서\n첫 일정을 만들어 보세요.", Modifier.padding(top = EGEmptyStateTop)) {
                 EGButton("+ 새 일정", openCreate, role = EGButtonRole.CONFIRM, size = EGButtonSize.SMALL)
               }
             }

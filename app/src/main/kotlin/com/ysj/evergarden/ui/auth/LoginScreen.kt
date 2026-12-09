@@ -4,10 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ysj.evergarden.R
@@ -82,43 +85,79 @@ fun LoginScreen() {
     }
   }
 
-  Box(
+  BoxWithConstraints(
     Modifier
       .fillMaxSize()
       .egPixelBackground(EGPattern.GARDEN),
   ) {
-    // 위: 정원 그림 + 로고 (상태 표시줄 뒤까지 그림)
-    Image(
-      bitmap = ImageBitmap.imageResource(R.drawable.login_garden_hero),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      filterQuality = FilterQuality.None,
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(420.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()),
-    )
-    TitleBlock(
-      Modifier
-        .align(Alignment.TopCenter)
-        .windowInsetsPadding(WindowInsets.statusBars)
-        .padding(top = 52.dp),
-    )
+    // 세로가 짧은 폰(갤럭시 A 시리즈 · 3버튼 내비게이션 · 큰 글씨)에서는 시트 · 요정 · 로고를 조금씩 줄여요
+    val compact = maxHeight < COMPACT_HEIGHT
+    val metrics = if (compact) LoginMetrics.Compact else LoginMetrics.Regular
 
-    // 아래: 로그인 시트
-    LoginSheet(
-      signingIn = signingIn,
-      onSignIn = ::signIn,
-      modifier = Modifier.align(Alignment.BottomCenter),
-    )
+    Column(Modifier.fillMaxSize()) {
+      // 위: 시트가 차지하고 남은 자리 전부. 정원 그림은 상태 표시줄 뒤부터 시트 아래까지 깔고,
+      // 로고는 그 안에서(요정이 걸터앉는 자리를 빼고) 가운데에 둬요
+      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        Image(
+          bitmap = ImageBitmap.imageResource(R.drawable.login_garden_hero),
+          contentDescription = null,
+          contentScale = ContentScale.Crop,
+          alignment = Alignment.BottomCenter,
+          filterQuality = FilterQuality.None,
+          modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(Alignment.Top, unbounded = true)
+            .height(maxHeight + SHEET_CORNER),
+        )
+        TitleBlock(
+          metrics,
+          Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(top = 8.dp, bottom = metrics.mascotOverhang + 8.dp),
+        )
+      }
+
+      // 아래: 로그인 시트
+      LoginSheet(
+        metrics = metrics,
+        signingIn = signingIn,
+        onSignIn = ::signIn,
+      )
+    }
 
     EGToastHost(toast, bottomInset = 24.dp)
   }
 }
 
+/** 이보다 세로가 짧으면 줄인 배치 (Pixel 8 약 915dp, 갤럭시 S 기본 약 780dp, 갤럭시 A7 약 740dp) */
+private val COMPACT_HEIGHT = 760.dp
+
+/** 시트 위쪽 둥근 모서리 — 그 뒤로도 정원 그림이 보이게 그림을 이만큼 더 길게 */
+private val SHEET_CORNER = 32.dp
+
+/** 화면 높이에 따라 달라지는 크기 */
+private enum class LoginMetrics(
+  val logo: TextUnit,
+  val sheetTop: Dp,
+  val buttonGap: Dp,
+  val captionTop: Dp,
+  val mascotWidth: Dp,
+  /** 요정이 시트 위로 튀어나온 높이 */
+  val mascotOverhang: Dp,
+) {
+  Regular(logo = 58.sp, sheetTop = 72.dp, buttonGap = 14.dp, captionTop = 24.dp, mascotWidth = 104.dp, mascotOverhang = 64.dp),
+  Compact(logo = 48.sp, sheetTop = 54.dp, buttonGap = 10.dp, captionTop = 16.dp, mascotWidth = 80.dp, mascotOverhang = 48.dp),
+}
+
 @Composable
-private fun TitleBlock(modifier: Modifier = Modifier) {
-  Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    OutlinedLogo()
+private fun TitleBlock(metrics: LoginMetrics, modifier: Modifier = Modifier) {
+  Column(
+    modifier,
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+  ) {
+    OutlinedLogo(metrics.logo)
     Text(
       "여행의 추억이 자라는 정원",
       style = EGFont.body(15.sp, FontWeight.Bold),
@@ -132,8 +171,8 @@ private fun TitleBlock(modifier: Modifier = Modifier) {
 
 /** 갈색 외곽선 로고 (시안의 text-shadow 6방향) */
 @Composable
-private fun OutlinedLogo() {
-  val style = EGType.logo.copy(letterSpacing = (-1).sp)
+private fun OutlinedLogo(size: TextUnit) {
+  val style = EGType.logo.copy(fontSize = size, letterSpacing = (-1).sp)
   val offsets = listOf(0 to 3, 3 to 0, -3 to 0, 0 to -3, 3 to 5, -3 to 5)
   Box(Modifier.semantics { heading() }) {
     offsets.forEach { (x, y) ->
@@ -145,6 +184,7 @@ private fun OutlinedLogo() {
 
 @Composable
 private fun LoginSheet(
+  metrics: LoginMetrics,
   signingIn: SocialProvider?,
   onSignIn: (SocialProvider) -> Unit,
   modifier: Modifier = Modifier,
@@ -153,9 +193,9 @@ private fun LoginSheet(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .background(EG.background, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+        .background(EG.background, RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER))
         .windowInsetsPadding(WindowInsets.navigationBars)
-        .padding(top = 72.dp, start = 28.dp, end = 28.dp, bottom = 16.dp),
+        .padding(top = metrics.sheetTop, start = 28.dp, end = 28.dp, bottom = 16.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Text(
@@ -165,7 +205,7 @@ private fun LoginSheet(
         modifier = Modifier.padding(bottom = 6.dp),
       )
       SocialProvider.entries.forEach { provider ->
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(metrics.buttonGap))
         SocialLoginButton(
           provider = provider,
           title = "${provider.displayName}로 시작하기",
@@ -183,7 +223,7 @@ private fun LoginSheet(
         style = EGType.caption.copy(lineHeight = 20.sp),
         color = EG.textSecondary,
         textAlign = TextAlign.Center,
-        modifier = Modifier.padding(top = 24.dp),
+        modifier = Modifier.padding(top = metrics.captionTop),
       )
       Text(
         LegalLinks.consentNotice(),
@@ -200,8 +240,8 @@ private fun LoginSheet(
       filterQuality = FilterQuality.None,
       modifier = Modifier
         .align(Alignment.TopCenter)
-        .offset(y = (-64).dp)
-        .width(104.dp),
+        .offset(y = -metrics.mascotOverhang)
+        .width(metrics.mascotWidth),
     )
   }
 }

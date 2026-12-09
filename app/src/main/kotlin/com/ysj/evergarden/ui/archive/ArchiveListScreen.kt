@@ -81,6 +81,7 @@ import com.ysj.evergarden.designsystem.EGButtonRole
 import com.ysj.evergarden.designsystem.EGButtonSize
 import com.ysj.evergarden.designsystem.EGChip
 import com.ysj.evergarden.designsystem.EGChipStyle
+import com.ysj.evergarden.designsystem.EGEmptyStateTop
 import com.ysj.evergarden.designsystem.EGEmptyStateView
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
@@ -302,7 +303,7 @@ fun ArchiveListScreen() {
         ArchiveListViewModel.Phase.Loaded -> PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
           if (viewModel.archives.isEmpty()) {
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
-              EGEmptyStateView("아직 아카이브가 없어요", "여행 사진을 모아\n책이나 앨범으로 꾸며 보세요.", Modifier.height(460.dp)) {
+              EGEmptyStateView("아직 아카이브가 없어요", "여행 사진을 모아\n책이나 앨범으로 꾸며 보세요.", Modifier.padding(top = EGEmptyStateTop)) {
                 EGButton("+ 새 아카이브", { backStack.add(ArchiveCreateKey) }, role = EGButtonRole.PRIMARY, size = EGButtonSize.SMALL)
               }
             }

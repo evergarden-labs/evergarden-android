@@ -425,6 +425,12 @@ fun EGErrorStateView(error: ApiError, modifier: Modifier = Modifier, retry: (() 
   }
 }
 
+/**
+ * 스크롤 목록이 비었을 때 빈 화면을 헤더 아래 이만큼 띄워서 위쪽에 둬요.
+ * (높이를 크게 잡고 가운데 정렬하면 화면 아래로 내려가 보여요)
+ */
+val EGEmptyStateTop = 56.dp
+
 /** 목록이 비었을 때 */
 @Composable
 fun EGEmptyStateView(title: String, message: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {

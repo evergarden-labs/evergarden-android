@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -317,9 +318,12 @@ private fun Panel(
           modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
+        // 좁은 폰에서는 두 줄로 깨지지 않게 한 줄 안에서 글자를 조금 줄여요
         Text(
           if (photo.hasPhoto) "사진 바꾸기" else "프로필 사진 선택 (선택)",
           style = EGFont.body(14.sp, FontWeight.Bold),
+          maxLines = 1,
+          autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
         )
       }
     }
@@ -501,14 +505,15 @@ private fun BottomActions(isSubmitting: Boolean, enabled: Boolean, onSubmit: () 
         Text("정원 입장하기", style = EGFont.display(22.sp))
       }
     }
+    // 뒤가 하늘 · 구름 그림이라 흰 글씨가 묻혀요 → 반투명 갈색 바탕을 깔아요
     Text(
       "건너뛰면 ‘여행자1234’ 같은 이름이 자동으로 정해져요.\n마이페이지에서 언제든 바꿀 수 있어요.",
-      style = EGType.caption.copy(
-        lineHeight = 19.sp,
-        shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, 2f), 4f),
-      ),
+      style = EGType.caption.copy(lineHeight = 19.sp),
       color = EG.textOnDark,
       textAlign = TextAlign.Center,
+      modifier = Modifier
+        .background(EG.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+        .padding(horizontal = 14.dp, vertical = 8.dp),
     )
   }
 }
