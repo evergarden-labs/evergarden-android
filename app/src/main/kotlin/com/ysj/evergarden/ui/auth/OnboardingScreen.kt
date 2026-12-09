@@ -505,14 +505,15 @@ private fun BottomActions(isSubmitting: Boolean, enabled: Boolean, onSubmit: () 
         Text("정원 입장하기", style = EGFont.display(22.sp))
       }
     }
+    // 뒤가 하늘 · 구름 그림이라 흰 글씨가 묻혀요 → 반투명 갈색 바탕을 깔아요
     Text(
       "건너뛰면 ‘여행자1234’ 같은 이름이 자동으로 정해져요.\n마이페이지에서 언제든 바꿀 수 있어요.",
-      style = EGType.caption.copy(
-        lineHeight = 19.sp,
-        shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, 2f), 4f),
-      ),
+      style = EGType.caption.copy(lineHeight = 19.sp),
       color = EG.textOnDark,
       textAlign = TextAlign.Center,
+      modifier = Modifier
+        .background(EG.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+        .padding(horizontal = 14.dp, vertical = 8.dp),
     )
   }
 }
