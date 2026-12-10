@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -181,6 +182,10 @@ class PostComposeViewModel(
       course = trips.firstOrNull { it.tripId == item.linkedTripId }
     }
   }
+
+  fun removeCourse() { course = null }
+
+  fun removeArchive() { archive = null }
 
   /** 지역은 5곳까지 */
   fun pickRegions(list: List<RegionSummary>) {
@@ -354,7 +359,9 @@ fun PostComposeScreen(course: TripSummary? = null) {
             thumb = { ShareThumb(course.thumbnailUrl, R.drawable.ic_map, Color(0xFFEAF3E0), Color(0xFFCFE6C6), size = 44.dp, radius = 10.dp) },
             title = course.title,
             detail = "코스 · ${courseDetail(course)} · 지역은 코스에서 자동으로",
+            kindName = "코스",
             onClick = { showCoursePicker = true },
+            onRemove = viewModel::removeCourse,
           ) else EmptySlot("공유할 코스 고르기", R.drawable.ic_map) { showCoursePicker = true }
         }
         if (viewModel.kind.includesArchive) {
@@ -363,7 +370,9 @@ fun PostComposeScreen(course: TripSummary? = null) {
             thumb = { ShareThumb(archive.coverImageUrl, R.drawable.ic_photo, Color(0xFF8E3B3B), EG.outline, iconColor = Color.White, size = 44.dp, radius = 10.dp) },
             title = archive.title,
             detail = "아카이브 · ${archiveDetail(archive)}",
+            kindName = "아카이브",
             onClick = { showArchivePicker = true },
+            onRemove = viewModel::removeArchive,
           ) else EmptySlot("공유할 아카이브 고르기", R.drawable.ic_photo) { showArchivePicker = true }
         }
 
@@ -450,26 +459,51 @@ private fun Label(text: String, modifier: Modifier = Modifier) {
   Text(text, style = EGFont.body(13.sp, FontWeight.Bold), color = EG.textBody, modifier = modifier)
 }
 
+/** 고른 카드: 누르면 다른 걸로 바꾸고, 오른쪽 ✕로 빼요 */
 @Composable
-private fun FilledSlot(thumb: @Composable () -> Unit, title: String, detail: String, onClick: () -> Unit) {
+private fun FilledSlot(
+  thumb: @Composable () -> Unit,
+  title: String,
+  detail: String,
+  kindName: String,
+  onClick: () -> Unit,
+  onRemove: () -> Unit,
+) {
   val shape = RoundedCornerShape(16.dp)
   Row(
     Modifier
       .fillMaxWidth()
       .clip(shape)
       .background(EG.surface)
-      .border(2.dp, EG.outline, shape)
-      .clickable(role = Role.Button, onClick = onClick)
-      .padding(horizontal = 12.dp, vertical = 10.dp),
+      .border(2.dp, EG.outline, shape),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    thumb()
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-      Text(title, style = EGFont.body(14.sp, FontWeight.Bold), color = EG.textBody, maxLines = 1)
-      Text(detail, style = EGFont.body(12.sp), color = EG.textSecondary, maxLines = 2)
+    Row(
+      Modifier
+        .weight(1f)
+        .clickable(role = Role.Button, onClickLabel = "다른 ${kindName}로 바꾸기", onClick = onClick)
+        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      thumb()
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(title, style = EGFont.body(14.sp, FontWeight.Bold), color = EG.textBody, maxLines = 1)
+        Text(detail, style = EGFont.body(12.sp), color = EG.textSecondary, maxLines = 2)
+      }
+      Text("바꾸기", style = EGFont.body(13.sp, FontWeight.Bold), color = EG.green)
     }
-    Text("바꾸기", style = EGFont.body(13.sp, FontWeight.Bold), color = EG.green)
+    Box(
+      Modifier
+        .size(48.dp)
+        .clickable(role = Role.Button, onClick = onRemove)
+        .semantics { contentDescription = "$kindName 빼기" },
+      contentAlignment = Alignment.Center,
+    ) {
+      Box(Modifier.size(26.dp).clip(CircleShape).background(EG.outline.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        EGIcon(R.drawable.ic_close, tint = EG.textSecondary, size = 12.dp)
+      }
+    }
   }
 }
 
