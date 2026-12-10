@@ -58,7 +58,7 @@ object NaverLogin {
             return
           }
           if (BuildConfig.DEBUG) Log.w(TAG, "🥀 [Naver] 로그인 실패: $errorCode $errorDescription")
-          continuation.resumeWithException(SocialLoginError.Failed(SocialProvider.NAVER, "$errorCode $errorDescription"))
+          continuation.resumeWithException(SocialLoginError.Failed(SocialProvider.NAVER, "$errorCode $errorDescription", "$errorCode"))
         }
       })
     }

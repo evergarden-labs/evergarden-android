@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.KakaoSdk
+import com.kakao.sdk.common.model.ApiError
 import com.kakao.sdk.common.model.AuthError
 import com.kakao.sdk.common.model.AuthErrorCause
 import com.kakao.sdk.common.model.ClientError
@@ -60,8 +61,19 @@ object KakaoLogin {
       if (error is kotlinx.coroutines.CancellationException) throw error
       if (error.isCancel()) throw SocialLoginError.Cancelled()
       if (BuildConfig.DEBUG) Log.w(TAG, "🥀 [Kakao] 로그인 실패: $error")
-      throw SocialLoginError.Failed(SocialProvider.KAKAO, error.toString())
+      throw SocialLoginError.Failed(SocialProvider.KAKAO, error.toString(), error.kakaoCode())
     }
+  }
+
+  /**
+   * 화면에 보여줄 짧은 오류 코드. 키 해시 문제면 카카오가 설명에
+   * "Android keyHash validation failed" 같은 문장을 넣어 줘요 (토큰 · 키는 들어 있지 않아요)
+   */
+  private fun Throwable.kakaoCode(): String = when (this) {
+    is AuthError -> "AuthError.$reason" + (response.errorDescription?.let { " · ${it.take(80)}" } ?: "")
+    is ApiError -> "ApiError.$reason" + (response.msg.takeIf { it.isNotBlank() }?.let { " · ${it.take(80)}" } ?: "")
+    is ClientError -> "ClientError.$reason"
+    else -> this::class.simpleName ?: "Unknown"
   }
 
   /** 카카오 쪽 로그인 상태도 지워요 (우리 서버 로그아웃과 별개, 실패해도 무시) */
