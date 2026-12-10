@@ -90,7 +90,7 @@ fun CollabMark(status: CollaborationStatus, modifier: Modifier = Modifier) {
       "종료 · 보기만",
       style = EGFont.body(10.sp, FontWeight.Bold),
       color = EG.textTitle,
-      modifier = modifier.background(Cream, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+      modifier = modifier.background(Cream, RoundedCornerShape(6.dp)).border(1.5.dp, EG.lineDashed, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
     )
     CollaborationStatus.NONE -> Unit
   }
