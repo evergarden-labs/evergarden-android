@@ -392,6 +392,35 @@ fun EGSearchField(
 
 // 화면 전체 상태 (iOS EGStatusView.swift)
 
+/** 배경을 가리지 않는 작은 오류 카드 — 정원처럼 그림이 바탕인 화면의 아래쪽에 띄워요 */
+@Composable
+fun EGErrorBanner(error: ApiError, modifier: Modifier = Modifier, retry: (() -> Unit)? = null) {
+  val content = errorContent(error)
+  Row(
+    modifier
+      .fillMaxWidth()
+      .background(EG.surface, RoundedCornerShape(20.dp))
+      .border(2.dp, EG.outline, RoundedCornerShape(20.dp))
+      .padding(horizontal = 14.dp, vertical = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(
+      Modifier.size(40.dp).background(content.tint, CircleShape).border(2.dp, EG.outline, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) { EGIcon(R.drawable.ic_alert, tint = EG.textTitle, size = 18.dp) }
+    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(content.title, style = EGFont.body(15.sp, FontWeight.Bold), color = EG.textTitle)
+      // 인터넷 끊김은 카드에 맞게 짧게
+      val message = if (error.kind == ApiError.Kind.NETWORK) "와이파이나 데이터를 확인해 주세요." else content.message.replace("\n", " ")
+      Text(message, style = EGFont.body(12.sp), color = EG.textSecondary)
+    }
+    if (content.canRetry && retry != null) {
+      EGButton("다시 시도", retry, role = EGButtonRole.PRIMARY, size = EGButtonSize.SMALL)
+    }
+  }
+}
+
 /** 처음 불러오는 중 */
 @Composable
 fun EGLoadingView(modifier: Modifier = Modifier) {
@@ -400,22 +429,27 @@ fun EGLoadingView(modifier: Modifier = Modifier) {
   }
 }
 
-/** API 오류 종류에 맞는 그림 · 문구 · 버튼 */
-@Composable
-fun EGErrorStateView(error: ApiError, modifier: Modifier = Modifier, retry: (() -> Unit)? = null, back: (() -> Unit)? = null) {
-  data class Content(val tint: Color, val title: String, val message: String, val canRetry: Boolean)
-  val content = when (error.kind) {
-    ApiError.Kind.NETWORK -> Content(EG.infoTint, "인터넷 연결이 끊겼어요", "와이파이나 데이터를 확인하고\n다시 시도해 주세요.", true)
-    ApiError.Kind.EXTERNAL_UNAVAILABLE -> Content(EG.warningTint, "관광 정보를 잠깐 못 불러와요", "한국관광공사 서비스가\n응답하지 않아요.", true)
-    ApiError.Kind.NOT_FOUND -> Content(EG.surfaceSunken, "찾을 수 없어요", "삭제됐거나 없는 페이지예요.", false)
-    ApiError.Kind.FORBIDDEN -> Content(EG.surfaceSunken, "볼 수 없는 페이지예요", "다른 사람의 비공개 기록이거나\n권한이 없어요.", false)
-    else -> Content(
+private data class ErrorContent(val tint: Color, val title: String, val message: String, val canRetry: Boolean)
+
+private fun errorContent(error: ApiError): ErrorContent {
+  return when (error.kind) {
+    ApiError.Kind.NETWORK -> ErrorContent(EG.infoTint, "인터넷 연결이 끊겼어요", "와이파이나 데이터를 확인하고\n다시 시도해 주세요.", true)
+    ApiError.Kind.EXTERNAL_UNAVAILABLE -> ErrorContent(EG.warningTint, "관광 정보를 잠깐 못 불러와요", "한국관광공사 서비스가\n응답하지 않아요.", true)
+    ApiError.Kind.NOT_FOUND -> ErrorContent(EG.surfaceSunken, "찾을 수 없어요", "삭제됐거나 없는 페이지예요.", false)
+    ApiError.Kind.FORBIDDEN -> ErrorContent(EG.surfaceSunken, "볼 수 없는 페이지예요", "다른 사람의 비공개 기록이거나\n권한이 없어요.", false)
+    else -> ErrorContent(
       EG.errorTint,
       "잠시 문제가 생겼어요",
       (error as? ApiError.Server)?.error?.message ?: "저희 쪽 문제예요. 잠시 후\n다시 시도해 주세요.",
       true,
     )
   }
+}
+
+/** API 오류 종류에 맞는 그림 · 문구 · 버튼 */
+@Composable
+fun EGErrorStateView(error: ApiError, modifier: Modifier = Modifier, retry: (() -> Unit)? = null, back: (() -> Unit)? = null) {
+  val content = errorContent(error)
   EGStateLayout(content.tint, content.title, content.message, grayMascot = true, modifier = modifier) {
     if (content.canRetry && retry != null) {
       EGButton("다시 시도", retry, Modifier.fillMaxWidth(), size = EGButtonSize.SMALL)

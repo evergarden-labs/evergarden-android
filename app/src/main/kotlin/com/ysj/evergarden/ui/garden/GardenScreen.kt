@@ -63,7 +63,7 @@ import com.ysj.evergarden.R
 import com.ysj.evergarden.app.AppSession
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGCapsuleButton
-import com.ysj.evergarden.designsystem.EGErrorStateView
+import com.ysj.evergarden.designsystem.EGErrorBanner
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGIcon
 import com.ysj.evergarden.designsystem.EGLoadingView
@@ -201,14 +201,12 @@ fun GardenScreen() {
     when (viewModel.phase) {
       GardenViewModel.Phase.LOADING -> EGLoadingView(Modifier.align(Alignment.Center))
       GardenViewModel.Phase.FAILED -> viewModel.error?.let { error ->
-        EGErrorStateView(
+        // 정원 그림은 그대로 두고 아래쪽에 작게
+        EGErrorBanner(
           error,
           Modifier
-            .align(Alignment.Center)
-            .padding(horizontal = 16.dp)
-            .background(EG.surface, RoundedCornerShape(22.dp))
-            .border(2.dp, EG.outline, RoundedCornerShape(22.dp))
-            .padding(20.dp),
+            .align(Alignment.BottomCenter)
+            .padding(start = 16.dp, end = 16.dp, bottom = BOTTOM_INSET),
           retry = viewModel::retry,
         )
       }
