@@ -58,6 +58,9 @@ import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGButton
 import com.ysj.evergarden.designsystem.EGConfirmDialog
 import com.ysj.evergarden.designsystem.EGEmptyStateView
+import com.ysj.evergarden.designsystem.EGEmptyStateTop
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGIcon
@@ -355,8 +358,11 @@ fun MyPostsScreen() {
           EGErrorStateView(phase.error, Modifier.fillMaxSize(), retry = viewModel::retry, back = { backStack.removeLastOrNull() })
         MyPostListViewModel.Phase.Loaded -> PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
           if (viewModel.posts.isEmpty()) {
-            EGEmptyStateView("아직 올린 게시물이 없어요", "다녀온 코스나 꾸민 아카이브를\n다른 여행자들과 나눠보세요.", Modifier.fillMaxSize()) {
-              EGButton("첫 게시물 올리기", { backStack.add(PostComposeKey) })
+            // 아카이브 · 플래너와 같은 자리(헤더 아래 EGEmptyStateTop), 스크롤이 있어야 당겨 새로고침이 돼요
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+              EGEmptyStateView("아직 올린 게시물이 없어요", "다녀온 코스나 꾸민 아카이브를\n다른 여행자들과 나눠보세요.", Modifier.padding(top = EGEmptyStateTop)) {
+                EGButton("첫 게시물 올리기", { backStack.add(PostComposeKey) })
+              }
             }
           } else {
             LazyColumn(
@@ -454,12 +460,14 @@ fun LikedPostsScreen() {
           EGErrorStateView(phase.error, Modifier.fillMaxSize(), retry = viewModel::retry, back = { backStack.removeLastOrNull() })
         MyPostListViewModel.Phase.Loaded -> PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
           if (viewModel.posts.isEmpty()) {
-            EGEmptyStateView("아직 좋아요한 게시물이 없어요", "마음에 드는 여행 기록에 하트를 눌러보세요.", Modifier.fillMaxSize()) {
-              EGButton("커뮤니티 둘러보기", {
-                TabRequests.select(GardenTab.COMMUNITY)
-                // 탭 화면까지 닫아요
-                while (backStack.size > 1 && backStack.last() != MainTabs) backStack.removeLastOrNull()
-              })
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+              EGEmptyStateView("아직 좋아요한 게시물이 없어요", "마음에 드는 여행 기록에 하트를 눌러보세요.", Modifier.padding(top = EGEmptyStateTop)) {
+                EGButton("커뮤니티 둘러보기", {
+                  TabRequests.select(GardenTab.COMMUNITY)
+                  // 탭 화면까지 닫아요
+                  while (backStack.size > 1 && backStack.last() != MainTabs) backStack.removeLastOrNull()
+                })
+              }
             }
           } else {
             LazyColumn(

@@ -68,6 +68,9 @@ import com.ysj.evergarden.community.RelativeTime
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGConfirmDialog
 import com.ysj.evergarden.designsystem.EGEmptyStateView
+import com.ysj.evergarden.designsystem.EGEmptyStateTop
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGLoadingView
@@ -484,7 +487,9 @@ fun NotificationListScreen() {
           EGErrorStateView(phase.error, Modifier.fillMaxSize(), retry = viewModel::retry, back = { backStack.removeLastOrNull() })
         NotificationListViewModel.Phase.Loaded -> PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
           if (viewModel.items.isEmpty()) {
-            EGEmptyStateView("아직 알림이 없어요", "공동 편집 초대나 타임캡슐 소식이 오면 여기에 모여요.", Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+              EGEmptyStateView("아직 알림이 없어요", "공동 편집 초대나 타임캡슐 소식이 오면 여기에 모여요.", Modifier.padding(top = EGEmptyStateTop))
+            }
           } else {
             LazyColumn(
               Modifier.fillMaxSize(),
