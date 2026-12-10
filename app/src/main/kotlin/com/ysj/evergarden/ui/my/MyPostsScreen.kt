@@ -350,7 +350,7 @@ fun MyPostsScreen() {
           if (viewModel.phase == MyPostListViewModel.Phase.Loaded) CountBadge("${viewModel.total}", EG.greenText, EG.greenTint)
         },
       ) {
-        EGIconButton(R.drawable.ic_pencil, "게시물 작성", { backStack.add(PostComposeKey) })
+        EGIconButton(R.drawable.ic_pencil, "게시물 작성", { backStack.add(PostComposeKey()) })
       }
       when (val phase = viewModel.phase) {
         MyPostListViewModel.Phase.Loading -> EGLoadingView(Modifier.fillMaxSize())
@@ -361,7 +361,7 @@ fun MyPostsScreen() {
             // 아카이브 · 플래너와 같은 자리(헤더 아래 EGEmptyStateTop), 스크롤이 있어야 당겨 새로고침이 돼요
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
               EGEmptyStateView("아직 올린 게시물이 없어요", "다녀온 코스나 꾸민 아카이브를\n다른 여행자들과 나눠보세요.", Modifier.padding(top = EGEmptyStateTop)) {
-                EGButton("첫 게시물 올리기", { backStack.add(PostComposeKey) })
+                EGButton("첫 게시물 올리기", { backStack.add(PostComposeKey()) })
               }
             }
           } else {

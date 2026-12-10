@@ -291,7 +291,7 @@ fun CommunityFeedScreen() {
 
   Box(Modifier.fillMaxSize().egPixelBackground(EGPattern.COMMUNITY)) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-      FeedHeader(viewModel, onCompose = { backStack.add(PostComposeKey) }, onPickRegion = { showRegionPicker = true })
+      FeedHeader(viewModel, onCompose = { backStack.add(PostComposeKey()) }, onPickRegion = { showRegionPicker = true })
 
       when (val phase = viewModel.phase) {
         CommunityFeedViewModel.Phase.Loading -> EGLoadingView()

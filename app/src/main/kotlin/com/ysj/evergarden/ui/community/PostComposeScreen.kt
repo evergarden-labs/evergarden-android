@@ -97,7 +97,10 @@ import kotlinx.coroutines.launch
  * - 코스를 공유하면 지역은 서버가 일정에서 뽑고, 코스 없이 올리면 지역을 꼭 골라야 해요 (REGION_REQUIRED)
  * - '둘 다'에서 코스를 고르면 연결된 아카이브를(반대도) 비어 있을 때 같이 채워 줘요
  */
-class PostComposeViewModel : ViewModel() {
+class PostComposeViewModel(
+  /** 일정 상세의 '코스 공유'로 열 때 미리 골라 둔 코스 — 그대로면 '버릴까요?'를 묻지 않아요 */
+  private val presetCourse: TripSummary? = null,
+) : ViewModel() {
   enum class Kind(val label: String) {
     COURSE("코스"), ARCHIVE("아카이브"), BOTH("둘 다");
 
@@ -107,8 +110,9 @@ class PostComposeViewModel : ViewModel() {
 
   enum class ListPhase { IDLE, LOADING, LOADED, FAILED }
 
-  var kind by mutableStateOf(Kind.BOTH)
-  var course by mutableStateOf<TripSummary?>(null)
+  // 연결된 아카이브가 있으면 '둘 다'로 열고, 아카이브 목록을 받은 뒤 내가 만든 것이면 같이 골라요
+  var kind by mutableStateOf(if (presetCourse == null || presetCourse.linkedArchiveId != null) Kind.BOTH else Kind.COURSE)
+  var course by mutableStateOf(presetCourse)
     private set
   var archive by mutableStateOf<MyArchiveSummary?>(null)
     private set
@@ -153,7 +157,13 @@ class PostComposeViewModel : ViewModel() {
   val canPost get() = missing == null && !isPosting
 
   /** 닫을 때 버릴지 물어볼 만큼 뭔가 했는지 */
-  val hasChanges get() = course != null || archive != null || regions.isNotEmpty() || trimmedContent.isNotEmpty()
+  val hasChanges: Boolean
+    get() {
+      val courseChanged = course?.tripId != presetCourse?.tripId
+      // 미리 고른 코스의 연결 아카이브를 자동으로 고른 것도 손대지 않은 걸로 봐요
+      val archiveChanged = archive != null && archive?.archiveId != presetCourse?.linkedArchiveId
+      return courseChanged || archiveChanged || regions.isNotEmpty() || trimmedContent.isNotEmpty()
+    }
 
   // 고르기
 
@@ -220,6 +230,12 @@ class PostComposeViewModel : ViewModel() {
         // 함께 만드는 남의 아카이브는 공유할 수 없어요
         archives = all.filter { it.isMine }.distinctBy { it.archiveId }
         archivesPhase = ListPhase.LOADED
+        // 미리 골라 둔 코스의 연결 아카이브 — 내 것이 아니면(공동 편집 참여) 코스만 공유
+        val linked = course?.linkedArchiveId
+        if (presetCourse != null && kind == Kind.BOTH && archive == null && linked != null) {
+          val match = archives.firstOrNull { it.archiveId == linked }
+          if (match != null) archive = match else kind = Kind.COURSE
+        }
       } catch (e: ApiError) {
         archivesPhase = ListPhase.FAILED
       }
@@ -276,8 +292,8 @@ class PostComposeViewModel : ViewModel() {
  * 올리면 닫히고 피드 맨 위에 붙은 뒤 그 게시물 상세로 가요
  */
 @Composable
-fun PostComposeScreen() {
-  val viewModel = viewModel { PostComposeViewModel() }
+fun PostComposeScreen(course: TripSummary? = null) {
+  val viewModel = viewModel { PostComposeViewModel(course) }
   val backStack = LocalBackStack.current
   val toast = rememberEGToastState()
   val scope = rememberCoroutineScope()
@@ -298,7 +314,7 @@ fun PostComposeScreen() {
       CommunityEvents.posted(posted.summary)
       CommunityEvents.messageForDetail("게시물을 올렸어요")
       // 쓰기 화면을 빼고 그 글을 열어요
-      backStack.remove(PostComposeKey)
+      backStack.removeAll { it is PostComposeKey }
       backStack.add(PostDetailKey(posted.summary))
     }
   }

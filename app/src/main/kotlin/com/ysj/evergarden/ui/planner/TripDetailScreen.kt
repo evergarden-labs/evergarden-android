@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ysj.evergarden.ui.PostComposeKey
 import com.ysj.evergarden.R
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGButton
@@ -150,7 +151,9 @@ fun TripDetailScreen(tripId: Long) {
       EGIconButton(R.drawable.ic_back, "뒤로", { backStack.removeLastOrNull() })
       Spacer(Modifier.weight(1f))
       if (viewModel.trip != null) {
-        EGIconButton(R.drawable.ic_share, "커뮤니티에 코스 공유", { toast.show("코스 공유는 커뮤니티와 함께 곧 만들어요") })
+        EGIconButton(R.drawable.ic_share, "커뮤니티에 코스 공유", {
+          viewModel.trip?.let { backStack.add(PostComposeKey(it.toSummary())) }
+        })
       }
     }
 
