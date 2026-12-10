@@ -94,6 +94,13 @@ data class TimeCapsuleSummary(
       TimeCapsuleStatus.UNLOCKABLE, TimeCapsuleStatus.OPENED -> CapsuleArt.GROWN
       TimeCapsuleStatus.SEALED -> if ((waitedFraction() ?: 0.5) < 0.5) CapsuleArt.SEED else CapsuleArt.SPROUT
     }
+
+  /** 배경 없는 병 그림 (봉인 중 화면) */
+  val jarClearImage: Int
+    get() = when (status) {
+      TimeCapsuleStatus.UNLOCKABLE, TimeCapsuleStatus.OPENED -> CapsuleArt.GROWN_CLEAR
+      TimeCapsuleStatus.SEALED -> if ((waitedFraction() ?: 0.5) < 0.5) CapsuleArt.SEED_CLEAR else CapsuleArt.SPROUT_CLEAR
+    }
 }
 
 /** 열리는 조건 (상세에만) */
@@ -220,6 +227,10 @@ object CapsuleArt {
   val SEED = R.drawable.capsule_jar_seed
   val SPROUT = R.drawable.capsule_jar_sprout
   val GROWN = R.drawable.notif_capsule_open
+  /** 같은 병의 배경 없는 그림 — 봉인 중 화면 · 알림 아이콘처럼 바탕 위에 병만 올릴 때 */
+  val SEED_CLEAR = R.drawable.capsule_jar_seed_clear
+  val SPROUT_CLEAR = R.drawable.capsule_jar_sprout_clear
+  val GROWN_CLEAR = R.drawable.capsule_jar_grown_clear
 }
 
 object CapsuleText {

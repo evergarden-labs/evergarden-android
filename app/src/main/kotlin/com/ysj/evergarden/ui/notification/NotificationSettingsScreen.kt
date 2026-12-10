@@ -213,7 +213,7 @@ private fun SettingRow(setting: NotificationSetting, isSaving: Boolean, onChange
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    KindIcon(setting.kind)
+    KindIcon(setting.kind, plain = true)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       Text(setting.kind.settingTitle, style = EGFont.body(15.sp, FontWeight.Bold), color = EG.textBody)
       Text(setting.kind.settingDescription, style = EGFont.body(13.sp).copy(lineHeight = 19.sp), color = BodyColor)

@@ -362,8 +362,8 @@ private val AcceptText = Color(0xFF22331C)
 internal val NotificationKind.iconRes: Int
   get() = when (this) {
     NotificationKind.COLLAB_INVITE -> R.drawable.pixel_icon_archive
-    NotificationKind.CAPSULE_UNLOCK, NotificationKind.CAPSULE_OPENED -> R.drawable.notif_capsule_open
-    NotificationKind.CAPSULE_RECEIVED -> R.drawable.capsule_jar_seed
+    NotificationKind.CAPSULE_UNLOCK, NotificationKind.CAPSULE_OPENED -> R.drawable.capsule_jar_grown_clear
+    NotificationKind.CAPSULE_RECEIVED -> R.drawable.capsule_jar_seed_clear
     NotificationKind.WARNING, NotificationKind.UNKNOWN -> R.drawable.pixel_icon_mymenu
   }
 
@@ -376,14 +376,16 @@ internal val NotificationKind.iconBackground: Color
   }
 
 @Composable
-internal fun KindIcon(kind: NotificationKind) {
+internal fun KindIcon(kind: NotificationKind, plain: Boolean = false) {
   val shape = RoundedCornerShape(14.dp)
-  Box(Modifier.size(44.dp).clip(shape).background(kind.iconBackground), contentAlignment = Alignment.Center) {
+  // plain: 바탕 없이 그림만 (알림 설정)
+  val box = if (plain) Modifier.size(44.dp) else Modifier.size(44.dp).clip(shape).background(kind.iconBackground)
+  Box(box, contentAlignment = Alignment.Center) {
     Image(
       bitmap = ImageBitmap.imageResource(kind.iconRes),
       contentDescription = null,
       filterQuality = FilterQuality.None,
-      modifier = Modifier.size(34.dp),
+      modifier = Modifier.size(if (plain) 40.dp else 34.dp),
     )
   }
 }
