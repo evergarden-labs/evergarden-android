@@ -458,20 +458,20 @@ private fun CapsuleRow(capsule: TimeCapsuleSummary, isSent: Boolean, onClick: ()
   }
 }
 
-/** 열어본 캡슐은 첫 사진, 없으면 유리병 */
+/** 열어본 캡슐은 첫 사진(둥근 틀), 없으면 배경 없는 유리병 */
 @Composable
 private fun CapsuleThumb(capsule: TimeCapsuleSummary, modifier: Modifier) {
   val jar = @Composable {
     Image(
-      ImageBitmap.imageResource(capsule.jarImage),
+      ImageBitmap.imageResource(capsule.jarClearImage),
       contentDescription = null,
       filterQuality = FilterQuality.None,
-      contentScale = ContentScale.Crop,
+      contentScale = ContentScale.Fit,
       modifier = Modifier.fillMaxSize(),
     )
   }
-  Box(modifier.clip(RoundedCornerShape(12.dp))) {
-    val url = capsule.thumbnailUrl
+  val url = capsule.thumbnailUrl
+  Box(if (url == null) modifier else modifier.clip(RoundedCornerShape(12.dp))) {
     if (url == null) {
       jar()
     } else {

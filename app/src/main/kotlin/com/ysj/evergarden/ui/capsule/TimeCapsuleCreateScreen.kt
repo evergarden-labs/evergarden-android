@@ -476,11 +476,11 @@ private fun Header(onBack: () -> Unit) {
     EGIconButton(R.drawable.ic_back, "뒤로", onBack)
     Text("캡슐 묻기", style = EGFont.display(24.sp), color = EG.textTitle, modifier = Modifier.weight(1f).semantics { heading() })
     Image(
-      ImageBitmap.imageResource(CapsuleArt.SEED),
+      ImageBitmap.imageResource(CapsuleArt.SEED_CLEAR),
       contentDescription = null,
       filterQuality = FilterQuality.None,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.size(40.dp, 52.dp).clip(RoundedCornerShape(8.dp)),
+      contentScale = ContentScale.Fit,
+      modifier = Modifier.size(40.dp, 52.dp),
     )
   }
 }
