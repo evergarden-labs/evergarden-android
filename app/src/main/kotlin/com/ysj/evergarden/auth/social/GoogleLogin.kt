@@ -45,8 +45,14 @@ object GoogleLogin {
       if (result.hasResolution()) {
         val pendingIntent = result.pendingIntent
           ?: throw SocialLoginError.Failed(SocialProvider.GOOGLE, "동의 화면 정보가 없어요")
-        val data = activity.launchForResult(pendingIntent) ?: throw SocialLoginError.Cancelled()
-        result = client.getAuthorizationResultFromIntent(data)
+        val (ok, data) = activity.launchForResult(pendingIntent)
+        // 계정을 고른 뒤 구글이 거절해도(SHA-1 · 클라이언트 불일치 등) OK가 아닌 결과로 돌아와요.
+        // 그때 data에 실패 이유가 들어 있으면 꺼내서 ApiException으로 던지고, 정말 닫았을 때만 취소로 봐요
+        if (!ok) {
+          if (data != null) client.getAuthorizationResultFromIntent(data)
+          throw SocialLoginError.Cancelled()
+        }
+        result = client.getAuthorizationResultFromIntent(data ?: throw SocialLoginError.Cancelled())
       }
       return result.accessTokenOrThrow()
     } catch (error: CancellationException) {
@@ -56,10 +62,14 @@ object GoogleLogin {
     } catch (error: ApiException) {
       if (error.statusCode == CommonStatusCodes.CANCELED) throw SocialLoginError.Cancelled()
       if (BuildConfig.DEBUG) Log.w(TAG, "🥀 [Google] 로그인 실패 status=${error.statusCode}: ${error.message}")
-      throw SocialLoginError.Failed(SocialProvider.GOOGLE, "status=${error.statusCode} ${error.message}")
+      throw SocialLoginError.Failed(
+        SocialProvider.GOOGLE,
+        "status=${error.statusCode} ${error.message}",
+        "${CommonStatusCodes.getStatusCodeString(error.statusCode)}(${error.statusCode})",
+      )
     } catch (error: Exception) {
       if (BuildConfig.DEBUG) Log.w(TAG, "🥀 [Google] 로그인 실패: $error")
-      throw SocialLoginError.Failed(SocialProvider.GOOGLE, error.toString())
+      throw SocialLoginError.Failed(SocialProvider.GOOGLE, error.toString(), error::class.simpleName)
     }
   }
 
@@ -67,8 +77,8 @@ object GoogleLogin {
     accessToken?.takeIf { it.isNotBlank() }
       ?: throw SocialLoginError.Failed(SocialProvider.GOOGLE, "토큰 없이 로그인이 끝났어요")
 
-  /** 동의 화면을 띄우고 결과를 기다려요. 사용자가 닫으면 null */
-  private suspend fun ComponentActivity.launchForResult(pendingIntent: PendingIntent): Intent? =
+  /** 동의 화면을 띄우고 결과를 기다려요. (성공했는지, 돌려받은 data) */
+  private suspend fun ComponentActivity.launchForResult(pendingIntent: PendingIntent): Pair<Boolean, Intent?> =
     suspendCancellableCoroutine { continuation ->
       // 화면이 만들어진 뒤라 lifecycle 없이 등록하고, 결과를 받으면 바로 해제해요
       lateinit var launcher: androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>
@@ -78,7 +88,7 @@ object GoogleLogin {
       ) { result ->
         launcher.unregister()
         if (continuation.isActive) {
-          continuation.resume(if (result.resultCode == Activity.RESULT_OK) result.data else null)
+          continuation.resume((result.resultCode == Activity.RESULT_OK) to result.data)
         }
       }
       continuation.invokeOnCancellation { launcher.unregister() }

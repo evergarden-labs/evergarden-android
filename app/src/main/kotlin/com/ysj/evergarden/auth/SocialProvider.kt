@@ -19,14 +19,18 @@ sealed class SocialLoginError(message: String?) : Exception(message) {
   /** 키가 설정되지 않았거나 아직 붙이지 않은 제공자 */
   class NotConfigured(val provider: SocialProvider) : SocialLoginError("${provider.path} not configured")
 
-  /** SDK가 실패함 ([detail]은 로그용) */
-  class Failed(val provider: SocialProvider, val detail: String) : SocialLoginError(detail)
+  /**
+   * SDK가 실패함 ([detail]은 로그용).
+   * [code]는 화면에 작게 같이 보여줘요 — 출시판은 로그를 못 보니까, 사용자가 알려주면 원인을 찾을 수 있게요
+   */
+  class Failed(val provider: SocialProvider, val detail: String, val code: String? = null) : SocialLoginError(detail)
 
   /** 사용자에게 보여줄 문장. 취소면 null */
   val userMessage: String?
     get() = when (this) {
       is Cancelled -> null
       is NotConfigured -> "${provider.displayName} 로그인을 아직 쓸 수 없어요."
-      is Failed -> "${provider.displayName} 로그인에 실패했어요. 잠시 후 다시 시도해 주세요."
+      is Failed -> "${provider.displayName} 로그인에 실패했어요. 잠시 후 다시 시도해 주세요." +
+        (code?.let { "\n(오류 코드: $it)" } ?: "")
     }
 }
