@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.capsule
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -274,7 +275,7 @@ fun TimeCapsuleListScreen() {
             }
           }
         }
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 190.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = tabBarInset(86.dp))) {
           Tabs(viewModel.tab) { viewModel.tab = it }
           Spacer(Modifier.height(16.dp))
           when (viewModel.phase) {
@@ -316,7 +317,7 @@ fun TimeCapsuleListScreen() {
       textStyle = EGFont.display(18.sp),
       modifier = Modifier
         .align(Alignment.BottomEnd)
-        .padding(end = 20.dp, bottom = 116.dp)
+        .padding(end = 20.dp, bottom = tabBarInset(14.dp))
         .semantics { contentDescription = "캡슐 묻기" },
     ) { Text("+ 캡슐 묻기") }
   }

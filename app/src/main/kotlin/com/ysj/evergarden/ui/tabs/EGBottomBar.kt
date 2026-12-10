@@ -1,5 +1,7 @@
 package com.ysj.evergarden.ui.tabs
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +46,19 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGFont
+
+/**
+ * 지금 하단 탭 바가 차지하는 높이 (시스템 내비게이션 줄 포함). 휴대폰마다 달라서 그려진 뒤에 재요
+ * 탭 화면의 떠 있는 버튼 · 목록 아래 여백은 이 값 위로 띄워요. 탭 밖 화면에선 null
+ */
+val LocalTabBarHeight = compositionLocalOf<Dp?> { null }
+
+/** 탭 바 높이를 아직 못 쟀을 때 (제스처 내비게이션 폰 기준) */
+val DefaultTabBarHeight = 104.dp
+
+/** 탭 화면에서 탭 바 위로 띄울 거리 */
+@Composable
+fun tabBarInset(extra: Dp): Dp = (LocalTabBarHeight.current ?: DefaultTabBarHeight) + extra
 
 /**
  * 공통 하단 탭 (디자인 캔버스 '8 공통 컴포넌트 › 하단 탭', iOS `CustomBottombar.swift`)

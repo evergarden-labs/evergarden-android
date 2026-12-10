@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.planner
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -239,7 +240,7 @@ fun PlannerListScreen(viewModel: PlannerListViewModel = viewModel()) {
         ) {
           if (viewModel.trips.isEmpty()) {
             // 당겨서 새로고침이 되도록 스크롤 가능한 칸 안에
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = tabBarInset(16.dp))) {
               EGEmptyStateView("아직 여행 계획이 없어요", "여행지와 기간을 정해서\n첫 일정을 만들어 보세요.", Modifier.padding(top = EGEmptyStateTop)) {
                 EGButton("+ 새 일정", openCreate, role = EGButtonRole.CONFIRM, size = EGButtonSize.SMALL)
               }
@@ -260,7 +261,7 @@ private fun TripList(viewModel: PlannerListViewModel, open: (TripSummary) -> Uni
   val past = viewModel.past
   LazyColumn(
     // 아래는 하단 탭 바 높이만큼 비워요
-    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 120.dp),
+    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = tabBarInset(16.dp)),
     verticalArrangement = Arrangement.spacedBy(12.dp),
     modifier = Modifier.fillMaxSize(),
   ) {

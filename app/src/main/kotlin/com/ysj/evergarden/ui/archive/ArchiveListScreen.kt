@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.archive
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -302,7 +303,7 @@ fun ArchiveListScreen() {
         is ArchiveListViewModel.Phase.Failed -> EGErrorStateView(phase.error, Modifier.fillMaxSize(), retry = viewModel::retry)
         ArchiveListViewModel.Phase.Loaded -> PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
           if (viewModel.archives.isEmpty()) {
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = tabBarInset(16.dp))) {
               EGEmptyStateView("아직 아카이브가 없어요", "여행 사진을 모아\n책이나 앨범으로 꾸며 보세요.", Modifier.padding(top = EGEmptyStateTop)) {
                 EGButton("+ 새 아카이브", { backStack.add(ArchiveCreateKey) }, role = EGButtonRole.PRIMARY, size = EGButtonSize.SMALL)
               }
@@ -323,7 +324,7 @@ private fun Bookcase(viewModel: ArchiveListViewModel, onOpen: (ArchiveSummary) -
   LazyColumn(
     Modifier.fillMaxSize(),
     // 아래는 하단 탭 바 높이만큼
-    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 120.dp),
+    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = tabBarInset(16.dp)),
     verticalArrangement = Arrangement.spacedBy(22.dp),
   ) {
     if (viewModel.searchQuery != null) item(key = "search") { SearchSummary(viewModel) }
