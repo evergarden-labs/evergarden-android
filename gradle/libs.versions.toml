@@ -18,6 +18,7 @@ lifecycleViewmodelNav3 = "2.10.0"
 kakaoSdk = "2.26.0"
 naverOAuth = "5.12.0"
 playServicesAuth = "22.0.0"
+playServicesLocation = "21.3.0"
 kakaoMap = "2.15.2"
 coil = "3.4.0"
 
@@ -53,6 +54,7 @@ kakao-map = { module = "com.kakao.maps.open:android", version.ref = "kakaoMap" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 
 [plugins]
