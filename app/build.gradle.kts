@@ -155,6 +155,7 @@ dependencies {
   implementation(libs.kakao.sdk.user)
   implementation(libs.naver.oauth)
   implementation(libs.play.services.auth)
+  implementation(libs.play.services.location)
 
   // 지도 · 이미지
   implementation(libs.kakao.map)
