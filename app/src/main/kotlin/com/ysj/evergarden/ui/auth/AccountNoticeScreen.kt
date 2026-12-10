@@ -271,7 +271,7 @@ private fun Card(
         SocialProvider.entries.forEach { provider ->
           SocialLoginButton(
             provider = provider,
-            title = "${provider.displayName}로 계속하기",
+            title = provider.loginLabel,
             onClick = { onSignIn(provider) },
             isLoading = working == provider,
             enabled = working == null,
