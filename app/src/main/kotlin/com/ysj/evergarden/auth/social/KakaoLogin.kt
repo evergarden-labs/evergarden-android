@@ -9,6 +9,7 @@ import com.kakao.sdk.common.model.AuthError
 import com.kakao.sdk.common.model.AuthErrorCause
 import com.kakao.sdk.common.model.ClientError
 import com.kakao.sdk.common.model.ClientErrorCause
+import com.kakao.sdk.common.util.Utility
 import com.kakao.sdk.user.UserApiClient
 import com.ysj.evergarden.BuildConfig
 import com.ysj.evergarden.auth.SocialLoginError
@@ -61,7 +62,7 @@ object KakaoLogin {
       if (error is kotlinx.coroutines.CancellationException) throw error
       if (error.isCancel()) throw SocialLoginError.Cancelled()
       if (BuildConfig.DEBUG) Log.w(TAG, "🥀 [Kakao] 로그인 실패: $error")
-      throw SocialLoginError.Failed(SocialProvider.KAKAO, error.toString(), error.kakaoCode())
+      throw SocialLoginError.Failed(SocialProvider.KAKAO, error.toString(), error.kakaoCode(context))
     }
   }
 
@@ -69,8 +70,10 @@ object KakaoLogin {
    * 화면에 보여줄 짧은 오류 코드. 키 해시 문제면 카카오가 설명에
    * "Android keyHash validation failed" 같은 문장을 넣어 줘요 (토큰 · 키는 들어 있지 않아요)
    */
-  private fun Throwable.kakaoCode(): String = when (this) {
-    is AuthError -> "AuthError.$reason" + (response.errorDescription?.let { " · ${it.take(80)}" } ?: "")
+  private fun Throwable.kakaoCode(context: Context): String = when (this) {
+    is AuthError -> "AuthError.$reason" + (response.errorDescription?.let { " · ${it.take(80)}" } ?: "") +
+      // 키 해시가 안 맞으면 이 폰에 깔린 앱의 실제 키 해시를 같이 보여줘요 (서명 인증서의 공개 지문이라 비밀이 아니에요)
+      (if (reason == AuthErrorCause.Misconfigured) " · 이 앱의 키 해시: ${Utility.getKeyHash(context)}" else "")
     is ApiError -> "ApiError.$reason" + (response.msg.takeIf { it.isNotBlank() }?.let { " · ${it.take(80)}" } ?: "")
     is ClientError -> "ClientError.$reason"
     else -> this::class.simpleName ?: "Unknown"
