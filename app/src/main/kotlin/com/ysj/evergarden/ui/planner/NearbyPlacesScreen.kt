@@ -252,13 +252,22 @@ fun NearbyPlacesScreen(tripId: Long, dayNumber: Int) {
   }
 
   Box(Modifier.fillMaxSize().background(EG.background)) {
-    Column(Modifier.fillMaxSize()) {
-      NearbyMap(viewModel, Modifier.fillMaxWidth().height(statusTop + 340.dp), topInset = statusTop + 60.dp)
+    // 시트는 손잡이 · 제목을 끌어 지도 위로 펼치거나 내릴 수 있어요 (ResizableSheetLayout)
+    ResizableSheetLayout(
+      defaultTop = statusTop + 310.dp,
+      minTop = statusTop + 60.dp,
+      // 접어도 제목 · 분류 · '추가' 버튼은 남아요 (목록만 줄어요)
+      minSheetHeight = 260.dp,
+      background = { coveredBottom ->
+        NearbyMap(viewModel, Modifier.fillMaxSize(), topInset = statusTop + 60.dp, bottomInset = coveredBottom + 10.dp)
+      },
+    ) { handle, _ ->
       NearbySheet(
         viewModel,
         open = { backStack.add(PlaceDetailKey(it)) },
         add = ::add,
-        modifier = Modifier.weight(1f).padding(top = 0.dp),
+        modifier = Modifier.fillMaxSize(),
+        handle = handle,
       )
     }
     Row(
@@ -298,7 +307,12 @@ private fun Legend() {
 }
 
 @Composable
-private fun NearbyMap(viewModel: NearbyPlacesViewModel, modifier: Modifier, topInset: androidx.compose.ui.unit.Dp) {
+private fun NearbyMap(
+  viewModel: NearbyPlacesViewModel,
+  modifier: Modifier,
+  topInset: androidx.compose.ui.unit.Dp,
+  bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+) {
   val context = LocalContext.current
   val density = LocalDensity.current.density
   val bitmaps = remember(context) { MapBitmaps(context, density) }
@@ -308,7 +322,7 @@ private fun NearbyMap(viewModel: NearbyPlacesViewModel, modifier: Modifier, topI
   KakaoMapBox(
     modifier.semantics { contentDescription = "${viewModel.dayNumber}일차 주변 추천 지도, 일정 장소 ${stops.size}곳, 추천 ${visible.size}곳" },
     topInset = topInset,
-    bottomInset = 30.dp,
+    bottomInset = bottomInset,
   ) { map ->
     // 카메라는 장소가 바뀔 때만, 그림은 거르기 · 고르기마다 새로
     LaunchedEffect(map, stops.map { it.placeId }) {
@@ -393,7 +407,13 @@ private fun drawLabels(
 }
 
 @Composable
-private fun NearbySheet(viewModel: NearbyPlacesViewModel, open: (PlaceSummary) -> Unit, add: () -> Unit, modifier: Modifier) {
+private fun NearbySheet(
+  viewModel: NearbyPlacesViewModel,
+  open: (PlaceSummary) -> Unit,
+  add: () -> Unit,
+  modifier: Modifier,
+  handle: Modifier,
+) {
   val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
   Column(
     modifier
@@ -403,7 +423,8 @@ private fun NearbySheet(viewModel: NearbyPlacesViewModel, open: (PlaceSummary) -
       .padding(top = 18.dp)
       .navigationBarsPadding(),
   ) {
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // 제목 — 여기를 끌어 시트 높이를 바꿔요
+    Column(handle.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text("주변 추천 장소", style = EGFont.display(22.sp), color = EG.textTitle, modifier = Modifier.semantics { heading() })
       val date = viewModel.day?.date?.let { " " + TripFormatting.monthDay(it) }.orEmpty()
       Text("${viewModel.dayNumber}일차$date · 반경 5km", style = EGType.caption, color = EG.textSecondary)
