@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ysj.evergarden.ui.PostComposeKey
 import com.ysj.evergarden.R
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGButton
@@ -150,7 +151,9 @@ fun TripDetailScreen(tripId: Long) {
       EGIconButton(R.drawable.ic_back, "뒤로", { backStack.removeLastOrNull() })
       Spacer(Modifier.weight(1f))
       if (viewModel.trip != null) {
-        EGIconButton(R.drawable.ic_share, "커뮤니티에 코스 공유", { toast.show("코스 공유는 커뮤니티와 함께 곧 만들어요") })
+        EGIconButton(R.drawable.ic_share, "커뮤니티에 코스 공유", {
+          viewModel.trip?.let { backStack.add(PostComposeKey(it.toSummary())) }
+        })
       }
     }
 
@@ -271,28 +274,41 @@ private class DetailActions(val viewModel: TripDetailViewModel, val toast: EGToa
 private fun DetailContent(trip: TripDetail, viewModel: TripDetailViewModel, actions: DetailActions, onEdit: () -> Unit) {
   val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val day = viewModel.currentDay
-  Box(Modifier.fillMaxSize()) {
-    TripDayMap(
-      day,
-      Modifier.fillMaxWidth().height(statusTop + 400.dp),
-      topInset = statusTop + 120.dp,
-      bottomInset = 90.dp,
-    )
-    Column(Modifier.fillMaxSize()) {
-      // 지도 영역은 비워 두어 지도를 움직일 수 있게. 요약만 얹어요
-      Box(Modifier.fillMaxWidth().height(statusTop + 310.dp)) {
+  // 시트는 손잡이 · 제목을 끌어 지도 위로 펼치거나 내릴 수 있어요 (ResizableSheetLayout)
+  ResizableSheetLayout(
+    defaultTop = statusTop + 310.dp,
+    minTop = statusTop + 60.dp,
+    // 접으면 제목 · 날 탭까지 보이고, 버튼 · AI 카드는 아래로 가려져요
+    minSheetHeight = 170.dp,
+    contentMinHeight = 420.dp,
+    background = { coveredBottom ->
+      Box(Modifier.fillMaxSize()) {
+        TripDayMap(
+          day,
+          Modifier.fillMaxSize(),
+          topInset = statusTop + 120.dp,
+          bottomInset = coveredBottom + 10.dp,
+        )
         CourseSummary(
           day?.places?.map { it.place }.orEmpty(),
           Modifier.align(Alignment.TopCenter).padding(top = statusTop + 6.dp),
         )
       }
-      DetailSheet(trip, viewModel, actions, onEdit, Modifier.weight(1f))
-    }
+    },
+  ) { handle, _ ->
+    DetailSheet(trip, viewModel, actions, onEdit, Modifier.fillMaxSize(), handle)
   }
 }
 
 @Composable
-private fun DetailSheet(trip: TripDetail, viewModel: TripDetailViewModel, actions: DetailActions, onEdit: () -> Unit, modifier: Modifier) {
+private fun DetailSheet(
+  trip: TripDetail,
+  viewModel: TripDetailViewModel,
+  actions: DetailActions,
+  onEdit: () -> Unit,
+  modifier: Modifier,
+  handle: Modifier,
+) {
   val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
   Column(
     modifier
@@ -303,8 +319,8 @@ private fun DetailSheet(trip: TripDetail, viewModel: TripDetailViewModel, action
       .navigationBarsPadding(),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    // 제목 · 부제 · 연필
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // 제목 · 부제 · 연필 — 여기를 끌어 시트 높이를 바꿔요
+    Row(handle, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(trip.title, style = EGFont.display(26.sp), color = EG.textBody, maxLines = 2, modifier = Modifier.semantics { heading() })
         Text(subtitle(trip), style = EGType.caption, color = EG.textSecondary)

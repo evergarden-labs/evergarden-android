@@ -1,5 +1,10 @@
 package com.ysj.evergarden.ui.tabs
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import com.ysj.evergarden.ui.archive.ArchiveListScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,7 +78,11 @@ fun MainTabsScreen() {
   val unread by UnreadNotifications.count.collectAsState()
   val badges = NotificationApi.badgeText(unread)?.let { mapOf(GardenTab.MY_MENU to it) } ?: emptyMap()
 
+  // 탭 바 실제 높이 — 시스템 내비게이션(버튼 3개 · 제스처)에 따라 폰마다 달라요
+  val density = LocalDensity.current
+  var tabBarHeight by remember { mutableStateOf<Dp?>(null) }
   Box(modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalTabBarHeight provides (tabBarHeight ?: DefaultTabBarHeight)) {
     when (selected) {
       GardenTab.GARDEN -> GardenScreen()
       GardenTab.ARCHIVE -> ArchiveListScreen()
@@ -82,12 +91,15 @@ fun MainTabsScreen() {
       GardenTab.COMMUNITY -> CommunityFeedScreen()
       GardenTab.MY_MENU -> MyMenuScreen(onSelectTab = { selected = it })
     }
+    }
 
     EGBottomBar(
       selected = selected,
       onSelect = { selected = it },
       badges = badges,
-      modifier = Modifier.align(Alignment.BottomCenter),
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } },
     )
     EGToastHost(toast)
   }

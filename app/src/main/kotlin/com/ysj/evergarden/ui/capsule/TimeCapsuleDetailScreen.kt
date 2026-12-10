@@ -53,6 +53,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
@@ -452,7 +454,7 @@ private fun ClosedView(detail: TimeCapsuleDetail, role: CapsuleRole, viewModel: 
       ) {
         DetailHeader(detail, role, viewModel.isDeleting, actions)
         Spacer(Modifier.height(if (ready) 38.dp else 24.dp))
-        CapsuleJarBadge(detail.summary.jarImage, ready)
+        CapsuleJarBadge(detail.summary.jarClearImage, ready)
         Spacer(Modifier.height(if (ready) 36.dp else 18.dp))
         Text(
           headline(detail, role, tooFar),
@@ -507,58 +509,44 @@ private fun subline(detail: TimeCapsuleDetail, role: CapsuleRole, tooFar: Boolea
   }
 }
 
-/** 유리병 — 열 수 있으면 노랗게 반짝여요 */
+/** 유리병 — 배경 없는 병 + 뒤에 은은한 빛 (봉인 중은 푸른빛, 열 수 있으면 금빛이 숨 쉬듯) */
 @Composable
 private fun CapsuleJarBadge(image: Int, ready: Boolean) {
   val transition = rememberInfiniteTransition(label = "glow")
   val glow by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "glow")
-  val grey = remember { ColorMatrix().apply { setToSaturation(0.4f) } }
+  val grey = remember { ColorMatrix().apply { setToSaturation(0.6f) } }
+  val light = if (ready) CapsuleColor.starGold.copy(alpha = 0.32f + 0.18f * glow) else Color(0xFFA9C8E8).copy(alpha = 0.26f)
   Box(
     Modifier.size(150.dp).semantics(mergeDescendants = true) {
       contentDescription = if (ready) "열 수 있는 유리병" else "봉인된 유리병"
     },
     contentAlignment = Alignment.Center,
   ) {
-    if (ready) {
-      val outer = (22 + 10 * glow).dp
-      val inner = (10 + 6 * glow).dp
-      Box(
-        Modifier.requiredSize(150.dp + outer * 2).background(CapsuleColor.starGold.copy(alpha = 0.08f), RoundedCornerShape(60.dp)),
-      )
-      Box(
-        Modifier.requiredSize(150.dp + inner * 2).background(CapsuleColor.starGold.copy(alpha = 0.18f + 0.1f * glow), RoundedCornerShape(48.dp)),
-      )
-    }
-    val plate = RoundedCornerShape(36.dp)
     Box(
       Modifier
-        .size(150.dp)
-        .background(if (ready) CapsuleColor.honey else Color(0xFF5C7EA3), plate)
-        .border(3.dp, Color(0xFFFFF1DC), plate),
-      contentAlignment = Alignment.Center,
-    ) {
+        .requiredSize(180.dp)
+        .background(Brush.radialGradient(listOf(light, Color.Transparent), radius = with(LocalDensity.current) { 88.dp.toPx() }), CircleShape),
+    )
+    Box {
       Image(
         ImageBitmap.imageResource(image),
         contentDescription = null,
         filterQuality = FilterQuality.None,
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
         colorFilter = if (ready) null else ColorFilter.colorMatrix(grey),
-        modifier = Modifier
-          .size(112.dp)
-          .clip(RoundedCornerShape(22.dp)),
+        modifier = Modifier.height(136.dp),
       )
-      if (!ready) Box(Modifier.size(112.dp).clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.1f)))
-    }
-    Box(
-      Modifier
-        .align(Alignment.BottomEnd)
-        .offset(10.dp, 10.dp)
-        .size(44.dp)
-        .background(if (ready) CapsuleColor.honey else Color(0xFFDDE6F0), CircleShape)
-        .border(3.dp, CapsuleColor.sky, CircleShape),
-      contentAlignment = Alignment.Center,
-    ) {
-      EGIcon(if (ready) R.drawable.ic_lock_open else R.drawable.ic_lock, tint = if (ready) CapsuleColor.ink else CapsuleColor.sky, size = 18.dp)
+      Box(
+        Modifier
+          .align(Alignment.BottomEnd)
+          .offset(16.dp, 2.dp)
+          .size(38.dp)
+          .background(if (ready) CapsuleColor.honey else Color(0xFFDDE6F0), CircleShape)
+          .border(3.dp, CapsuleColor.sky, CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        EGIcon(if (ready) R.drawable.ic_lock_open else R.drawable.ic_lock, tint = if (ready) CapsuleColor.ink else CapsuleColor.sky, size = 16.dp)
+      }
     }
   }
 }

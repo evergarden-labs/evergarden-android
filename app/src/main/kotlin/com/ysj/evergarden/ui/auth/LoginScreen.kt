@@ -208,7 +208,7 @@ private fun LoginSheet(
         Spacer(Modifier.height(metrics.buttonGap))
         SocialLoginButton(
           provider = provider,
-          title = "${provider.displayName}로 시작하기",
+          title = provider.loginLabel,
           onClick = { onSignIn(provider) },
           isLoading = signingIn == provider,
           enabled = signingIn == null,

@@ -96,10 +96,19 @@ object EG {
   val badge = Color(0xFFC2554B)
 
   // 하단 탭
-  val navBackground = Color(0xFF4E3B33)
-  val navActive = Color(0xFFFFE7A8)
-  val navInactive = Color(0xFFD9C8B4)
-  val navActiveHighlight = Color(255, 240, 215, alpha = (0.14f * 255).toInt())
+  // 하단 탭 (게임 메뉴 창)
+  /** 창 바탕 (크림) */
+  val navBackground = Color(0xFFFFF6E4)
+  /** 창 바깥 픽셀 테두리 */
+  val navBorder = Color(0xFF3B2A22)
+  /** 바깥 테두리 안쪽의 베이지 띠 */
+  val navInnerBorder = Color(0xFFE9D3AE)
+  /** 고른 탭 글자 · 테두리 */
+  val navActive = Color(0xFF2F6B3A)
+  val navActiveBorder = Color(0xFF5B8C4A)
+  /** 고른 탭 바탕 (연두) */
+  val navActiveHighlight = Color(0xFFD8EDC6)
+  val navInactive = Color(0xFF7B6352)
 
   // 토스트 · 딤
   val toast = Color(0xFF3B2A1E)

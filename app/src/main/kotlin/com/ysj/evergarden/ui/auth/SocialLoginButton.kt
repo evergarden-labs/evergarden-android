@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ysj.evergarden.R
 import com.ysj.evergarden.auth.SocialProvider
-import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGCapsuleButton
 import com.ysj.evergarden.designsystem.EGFont
 
@@ -33,7 +32,7 @@ import com.ysj.evergarden.designsystem.EGFont
 @Composable
 fun SocialLoginButton(
   provider: SocialProvider,
-  /** 예) "카카오로 시작하기", "카카오로 계속하기" */
+  /** 보통 [loginLabel] (각 회사 버튼 가이드의 문구) */
   title: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -76,11 +75,25 @@ private val SocialProvider.loginFill: Color
     SocialProvider.GOOGLE -> Color.White
   }
 
+/**
+ * 버튼 문구 — 각 회사 버튼 가이드에 있는 문구로 맞춰요
+ * - 카카오: "카카오 로그인" (가이드의 완성형 레이블)
+ * - 네이버: "네이버 로그인"
+ * - 구글: "Sign in with Google"의 한국어 "Google 계정으로 로그인"
+ */
+val SocialProvider.loginLabel: String
+  get() = when (this) {
+    SocialProvider.KAKAO -> "카카오 로그인"
+    SocialProvider.NAVER -> "네이버 로그인"
+    SocialProvider.GOOGLE -> "Google 계정으로 로그인"
+  }
+
+/** 글자 색 — 카카오: 검정 85%, 네이버: 흰색, 구글: #1F1F1F (각 가이드 값) */
 private val SocialProvider.loginForeground: Color
   get() = when (this) {
-    SocialProvider.KAKAO -> Color(0xFF191919)
-    SocialProvider.NAVER -> Color(0xFF0B2A16)
-    SocialProvider.GOOGLE -> EG.textTitle
+    SocialProvider.KAKAO -> Color.Black.copy(alpha = 0.85f)
+    SocialProvider.NAVER -> Color.White
+    SocialProvider.GOOGLE -> Color(0xFF1F1F1F)
   }
 
 @get:DrawableRes

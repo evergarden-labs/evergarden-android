@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -97,7 +98,10 @@ import kotlinx.coroutines.launch
  * - 코스를 공유하면 지역은 서버가 일정에서 뽑고, 코스 없이 올리면 지역을 꼭 골라야 해요 (REGION_REQUIRED)
  * - '둘 다'에서 코스를 고르면 연결된 아카이브를(반대도) 비어 있을 때 같이 채워 줘요
  */
-class PostComposeViewModel : ViewModel() {
+class PostComposeViewModel(
+  /** 일정 상세의 '코스 공유'로 열 때 미리 골라 둔 코스 — 그대로면 '버릴까요?'를 묻지 않아요 */
+  private val presetCourse: TripSummary? = null,
+) : ViewModel() {
   enum class Kind(val label: String) {
     COURSE("코스"), ARCHIVE("아카이브"), BOTH("둘 다");
 
@@ -107,8 +111,9 @@ class PostComposeViewModel : ViewModel() {
 
   enum class ListPhase { IDLE, LOADING, LOADED, FAILED }
 
-  var kind by mutableStateOf(Kind.BOTH)
-  var course by mutableStateOf<TripSummary?>(null)
+  // 연결된 아카이브가 있으면 '둘 다'로 열고, 아카이브 목록을 받은 뒤 내가 만든 것이면 같이 골라요
+  var kind by mutableStateOf(if (presetCourse == null || presetCourse.linkedArchiveId != null) Kind.BOTH else Kind.COURSE)
+  var course by mutableStateOf(presetCourse)
     private set
   var archive by mutableStateOf<MyArchiveSummary?>(null)
     private set
@@ -153,7 +158,13 @@ class PostComposeViewModel : ViewModel() {
   val canPost get() = missing == null && !isPosting
 
   /** 닫을 때 버릴지 물어볼 만큼 뭔가 했는지 */
-  val hasChanges get() = course != null || archive != null || regions.isNotEmpty() || trimmedContent.isNotEmpty()
+  val hasChanges: Boolean
+    get() {
+      val courseChanged = course?.tripId != presetCourse?.tripId
+      // 미리 고른 코스의 연결 아카이브를 자동으로 고른 것도 손대지 않은 걸로 봐요
+      val archiveChanged = archive != null && archive?.archiveId != presetCourse?.linkedArchiveId
+      return courseChanged || archiveChanged || regions.isNotEmpty() || trimmedContent.isNotEmpty()
+    }
 
   // 고르기
 
@@ -171,6 +182,10 @@ class PostComposeViewModel : ViewModel() {
       course = trips.firstOrNull { it.tripId == item.linkedTripId }
     }
   }
+
+  fun removeCourse() { course = null }
+
+  fun removeArchive() { archive = null }
 
   /** 지역은 5곳까지 */
   fun pickRegions(list: List<RegionSummary>) {
@@ -220,6 +235,12 @@ class PostComposeViewModel : ViewModel() {
         // 함께 만드는 남의 아카이브는 공유할 수 없어요
         archives = all.filter { it.isMine }.distinctBy { it.archiveId }
         archivesPhase = ListPhase.LOADED
+        // 미리 골라 둔 코스의 연결 아카이브 — 내 것이 아니면(공동 편집 참여) 코스만 공유
+        val linked = course?.linkedArchiveId
+        if (presetCourse != null && kind == Kind.BOTH && archive == null && linked != null) {
+          val match = archives.firstOrNull { it.archiveId == linked }
+          if (match != null) archive = match else kind = Kind.COURSE
+        }
       } catch (e: ApiError) {
         archivesPhase = ListPhase.FAILED
       }
@@ -276,8 +297,8 @@ class PostComposeViewModel : ViewModel() {
  * 올리면 닫히고 피드 맨 위에 붙은 뒤 그 게시물 상세로 가요
  */
 @Composable
-fun PostComposeScreen() {
-  val viewModel = viewModel { PostComposeViewModel() }
+fun PostComposeScreen(course: TripSummary? = null) {
+  val viewModel = viewModel { PostComposeViewModel(course) }
   val backStack = LocalBackStack.current
   val toast = rememberEGToastState()
   val scope = rememberCoroutineScope()
@@ -298,7 +319,7 @@ fun PostComposeScreen() {
       CommunityEvents.posted(posted.summary)
       CommunityEvents.messageForDetail("게시물을 올렸어요")
       // 쓰기 화면을 빼고 그 글을 열어요
-      backStack.remove(PostComposeKey)
+      backStack.removeAll { it is PostComposeKey }
       backStack.add(PostDetailKey(posted.summary))
     }
   }
@@ -338,7 +359,9 @@ fun PostComposeScreen() {
             thumb = { ShareThumb(course.thumbnailUrl, R.drawable.ic_map, Color(0xFFEAF3E0), Color(0xFFCFE6C6), size = 44.dp, radius = 10.dp) },
             title = course.title,
             detail = "코스 · ${courseDetail(course)} · 지역은 코스에서 자동으로",
+            kindName = "코스",
             onClick = { showCoursePicker = true },
+            onRemove = viewModel::removeCourse,
           ) else EmptySlot("공유할 코스 고르기", R.drawable.ic_map) { showCoursePicker = true }
         }
         if (viewModel.kind.includesArchive) {
@@ -347,7 +370,9 @@ fun PostComposeScreen() {
             thumb = { ShareThumb(archive.coverImageUrl, R.drawable.ic_photo, Color(0xFF8E3B3B), EG.outline, iconColor = Color.White, size = 44.dp, radius = 10.dp) },
             title = archive.title,
             detail = "아카이브 · ${archiveDetail(archive)}",
+            kindName = "아카이브",
             onClick = { showArchivePicker = true },
+            onRemove = viewModel::removeArchive,
           ) else EmptySlot("공유할 아카이브 고르기", R.drawable.ic_photo) { showArchivePicker = true }
         }
 
@@ -434,26 +459,51 @@ private fun Label(text: String, modifier: Modifier = Modifier) {
   Text(text, style = EGFont.body(13.sp, FontWeight.Bold), color = EG.textBody, modifier = modifier)
 }
 
+/** 고른 카드: 누르면 다른 걸로 바꾸고, 오른쪽 ✕로 빼요 */
 @Composable
-private fun FilledSlot(thumb: @Composable () -> Unit, title: String, detail: String, onClick: () -> Unit) {
+private fun FilledSlot(
+  thumb: @Composable () -> Unit,
+  title: String,
+  detail: String,
+  kindName: String,
+  onClick: () -> Unit,
+  onRemove: () -> Unit,
+) {
   val shape = RoundedCornerShape(16.dp)
   Row(
     Modifier
       .fillMaxWidth()
       .clip(shape)
       .background(EG.surface)
-      .border(2.dp, EG.outline, shape)
-      .clickable(role = Role.Button, onClick = onClick)
-      .padding(horizontal = 12.dp, vertical = 10.dp),
+      .border(2.dp, EG.outline, shape),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    thumb()
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-      Text(title, style = EGFont.body(14.sp, FontWeight.Bold), color = EG.textBody, maxLines = 1)
-      Text(detail, style = EGFont.body(12.sp), color = EG.textSecondary, maxLines = 2)
+    Row(
+      Modifier
+        .weight(1f)
+        .clickable(role = Role.Button, onClickLabel = "다른 ${kindName}로 바꾸기", onClick = onClick)
+        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      thumb()
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(title, style = EGFont.body(14.sp, FontWeight.Bold), color = EG.textBody, maxLines = 1)
+        Text(detail, style = EGFont.body(12.sp), color = EG.textSecondary, maxLines = 2)
+      }
+      Text("바꾸기", style = EGFont.body(13.sp, FontWeight.Bold), color = EG.green)
     }
-    Text("바꾸기", style = EGFont.body(13.sp, FontWeight.Bold), color = EG.green)
+    Box(
+      Modifier
+        .size(48.dp)
+        .clickable(role = Role.Button, onClick = onRemove)
+        .semantics { contentDescription = "$kindName 빼기" },
+      contentAlignment = Alignment.Center,
+    ) {
+      Box(Modifier.size(26.dp).clip(CircleShape).background(EG.outline.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        EGIcon(R.drawable.ic_close, tint = EG.textSecondary, size = 12.dp)
+      }
+    }
   }
 }
 

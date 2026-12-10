@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.my
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -218,7 +219,7 @@ private fun MyMenuPage(profile: MyProfile, viewModel: MyMenuViewModel, onCapsule
       MenuRow("회원 탈퇴", hint = "30일 안에 복구 가능", color = EG.errorEmphasis) { backStack.add(WithdrawKey(profile)) }
     }
     // 하단 탭 바에 가리지 않게
-    Spacer(Modifier.height(130.dp))
+    Spacer(Modifier.height(tabBarInset(26.dp)))
   }
 }
 

@@ -10,6 +10,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.ysj.evergarden.planner.TripSummary
 import com.ysj.evergarden.archive.ArchiveSummary
 import com.ysj.evergarden.auth.MyProfile
 import com.ysj.evergarden.capsule.CapsuleReply
@@ -80,9 +81,9 @@ data class AutoArrangeKey(val tripId: Long, val dayNumber: Int) : NavKey
 @Serializable
 data class PostDetailKey(val summary: PostSummary, val opensAuthor: Boolean = true) : NavKey
 
-/** 게시물 쓰기 (COMM-04) */
+/** 게시물 쓰기 (COMM-04). 일정 상세의 '코스 공유'로 열면 [course]를 미리 골라 둬요 */
 @Serializable
-data object PostComposeKey : NavKey
+data class PostComposeKey(val course: TripSummary? = null) : NavKey
 
 /** 게시물 본문 고치기 (COMM-05) */
 @Serializable
@@ -192,7 +193,7 @@ fun MainNavigation() {
         entry<NearbyPlacesKey> { key -> NearbyPlacesScreen(key.tripId, key.dayNumber) }
         entry<AutoArrangeKey> { key -> AutoArrangeScreen(key.tripId, key.dayNumber) }
         entry<PostDetailKey> { key -> PostDetailScreen(key.summary, key.opensAuthor) }
-        entry<PostComposeKey> { PostComposeScreen() }
+        entry<PostComposeKey> { key -> PostComposeScreen(key.course) }
         entry<PostEditKey> { key -> PostEditScreen(key.postId, key.original) }
         entry<SharedCourseKey> { key -> SharedCourseScreen(key.postId, key.course, key.authorName, key.canImport) }
         entry<AuthorProfileKey> { key -> AuthorProfileScreen(key.userId) }

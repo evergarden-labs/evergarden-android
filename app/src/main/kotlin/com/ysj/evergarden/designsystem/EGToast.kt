@@ -80,7 +80,7 @@ fun rememberEGToastState() = remember { EGToastState() }
 
 /** 화면 맨 위 Box 안 마지막에 두세요. 키보드가 올라오면 그 위로 떠요 */
 @Composable
-fun BoxScope.EGToastHost(state: EGToastState, bottomInset: Dp = 108.dp) {
+fun BoxScope.EGToastHost(state: EGToastState, bottomInset: Dp = (com.ysj.evergarden.ui.tabs.LocalTabBarHeight.current?.plus(4.dp)) ?: 108.dp) {
   val current = state.current
   // 사라지는 동안에도 글자가 남아 있게 마지막 토스트를 기억
   var visible by remember { mutableStateOf<EGToastState.Toast?>(null) }

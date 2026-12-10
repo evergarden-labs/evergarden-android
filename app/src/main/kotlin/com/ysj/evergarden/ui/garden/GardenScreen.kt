@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.garden
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -63,7 +64,7 @@ import com.ysj.evergarden.R
 import com.ysj.evergarden.app.AppSession
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGCapsuleButton
-import com.ysj.evergarden.designsystem.EGErrorStateView
+import com.ysj.evergarden.designsystem.EGErrorBanner
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGIcon
 import com.ysj.evergarden.designsystem.EGLoadingView
@@ -134,7 +135,6 @@ class GardenViewModel : ViewModel() {
 }
 
 /** 탭 바 위로 띄우는 거리 (타임캡슐 '+ 캡슐 묻기'와 같은 높이) */
-private val BOTTOM_INSET = 116.dp
 
 /**
  * 정원 탭 (iOS `GardenView`, GARDEN-01) — 디자인 캔버스 '정원 (자동 배치)' · '빈 정원 (첫 방문)'
@@ -201,18 +201,16 @@ fun GardenScreen() {
     when (viewModel.phase) {
       GardenViewModel.Phase.LOADING -> EGLoadingView(Modifier.align(Alignment.Center))
       GardenViewModel.Phase.FAILED -> viewModel.error?.let { error ->
-        EGErrorStateView(
+        // 정원 그림은 그대로 두고 아래쪽에 작게
+        EGErrorBanner(
           error,
           Modifier
-            .align(Alignment.Center)
-            .padding(horizontal = 16.dp)
-            .background(EG.surface, RoundedCornerShape(22.dp))
-            .border(2.dp, EG.outline, RoundedCornerShape(22.dp))
-            .padding(20.dp),
+            .align(Alignment.BottomCenter)
+            .padding(start = 16.dp, end = 16.dp, bottom = tabBarInset(14.dp)),
           retry = viewModel::retry,
         )
       }
-      GardenViewModel.Phase.LOADED -> Box(Modifier.align(Alignment.BottomCenter).padding(bottom = BOTTOM_INSET)) {
+      GardenViewModel.Phase.LOADED -> Box(Modifier.align(Alignment.BottomCenter).padding(bottom = tabBarInset(14.dp))) {
         if (viewModel.objects.isEmpty()) {
           EmptyCard(
             onVerify = { backStack.add(TravelMapKey) },

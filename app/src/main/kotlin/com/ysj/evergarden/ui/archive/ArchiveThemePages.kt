@@ -25,6 +25,12 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,9 +136,19 @@ private fun Modifier.openable(item: ArchiveItem, onOpen: (ArchiveItem) -> Unit) 
   clickable(role = Role.Image, onClickLabel = "크게 보기") { onOpen(item) }
     .semantics { contentDescription = item.spokenLabel }
 
+/** 꾸미기에서 고른 사진 자리(화면 기준 px, 점선 바깥까지) — 쪽 위에 작은 도구 줄을 붙일 때 써요 */
+internal val LocalSelectedBounds = compositionLocalOf<MutableState<Rect?>?> { null }
+
 /** 꾸미기에서 고른 사진 표시 — 빨간 점선 */
-internal fun Modifier.selectionOutline(selected: Boolean, inset: Dp = 6.dp) =
-  if (!selected) this else drawWithContent {
+internal fun Modifier.selectionOutline(selected: Boolean, inset: Dp = 6.dp): Modifier =
+  if (!selected) this else composed {
+    val holder = LocalSelectedBounds.current
+    val pad = with(LocalDensity.current) { inset.toPx() }
+    if (holder == null) Modifier else Modifier.onGloballyPositioned { coordinates ->
+      val r = coordinates.boundsInRoot()
+      holder.value = Rect(r.left - pad, r.top - pad, r.right + pad, r.bottom + pad)
+    }
+  }.drawWithContent {
     drawContent()
     val pad = inset.toPx()
     drawRect(

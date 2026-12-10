@@ -64,6 +64,8 @@ import com.ysj.evergarden.R
 import com.ysj.evergarden.capsule.CapsulePlace
 import com.ysj.evergarden.capsule.CapsuleText
 import com.ysj.evergarden.capsule.CurrentLocation
+import com.ysj.evergarden.capsule.LocalPlace
+import com.ysj.evergarden.capsule.TimeCapsuleApi
 import com.ysj.evergarden.capsule.rememberLocationRequester
 import com.ysj.evergarden.designsystem.EG
 import com.ysj.evergarden.designsystem.EGButton
@@ -73,8 +75,6 @@ import com.ysj.evergarden.designsystem.EGSearchField
 import com.ysj.evergarden.designsystem.EGTextField
 import com.ysj.evergarden.network.Api
 import com.ysj.evergarden.network.ApiError
-import com.ysj.evergarden.planner.PlaceSummary
-import com.ysj.evergarden.planner.PlannerApi
 import com.ysj.evergarden.ui.planner.KakaoMapBox
 import com.ysj.evergarden.ui.planner.circleCorners
 import com.ysj.evergarden.ui.planner.fit
@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 타임캡슐이 열릴 장소 고르기 (iOS `CapsulePlacePicker`, TC-01 · TC-04)
- * - 이름으로 찾기(GET /places/search) → 고르면 지도에 핀과 반경
+ * - 이름 · 주소로 찾기(GET /places/local-search, 카카오맵과 같은 결과 — 아파트 · 학교 · 가게까지) → 고르면 지도에 핀과 반경
  * - 지도를 눌러 핀을 옮기거나 '지금 위치로'
  * - 이름은 고친 그대로 저장돼요(placeName, 60자). 비워 두면 '정해 둔 장소'로 보여요
  * 만들기 화면 위를 덮어요 (뒤로 가기로 닫혀요)
@@ -94,7 +94,7 @@ fun CapsulePlacePicker(initial: CapsulePlace?, radius: Int, onPick: (CapsulePlac
   val requester = rememberLocationRequester()
   var place by remember { mutableStateOf(initial) }
   var keyword by remember { mutableStateOf("") }
-  var results by remember { mutableStateOf<List<PlaceSummary>>(emptyList()) }
+  var results by remember { mutableStateOf<List<LocalPlace>>(emptyList()) }
   var searching by remember { mutableStateOf(false) }
   var searchMessage by remember { mutableStateOf<String?>(null) }
   var locating by remember { mutableStateOf(false) }
@@ -111,9 +111,10 @@ fun CapsulePlacePicker(initial: CapsulePlace?, radius: Int, onPick: (CapsulePlac
       searching = true
       searchMessage = null
       try {
-        val page = Api.client.page(PlannerApi.searchPlaces(text.take(50), size = 30))
-        results = page.items
-        if (page.items.isEmpty()) searchMessage = "'$text'(으)로 찾은 장소가 없어요. 지도를 눌러 직접 골라도 돼요."
+        // 이미 고른 곳이 있으면 그 근처를 먼저
+        val found = Api.client.data(TimeCapsuleApi.searchLocalPlaces(text.take(50), place?.let { it.lat to it.lng }))
+        results = found
+        if (found.isEmpty()) searchMessage = "'$text'(으)로 찾은 장소가 없어요. 지도를 눌러 직접 골라도 돼요."
       } catch (e: ApiError) {
         searchMessage = e.userMessage
       } finally {
@@ -122,8 +123,8 @@ fun CapsulePlacePicker(initial: CapsulePlace?, radius: Int, onPick: (CapsulePlac
     }
   }
 
-  fun pick(result: PlaceSummary) {
-    place = CapsulePlace(result.lat, result.lng, result.title.take(TimeCapsuleCreateViewModel.TITLE_LIMIT))
+  fun pick(result: LocalPlace) {
+    place = CapsulePlace(result.lat, result.lng, result.name.take(TimeCapsuleCreateViewModel.TITLE_LIMIT))
     results = emptyList()
     searchMessage = null
     keyword = ""
@@ -188,7 +189,7 @@ fun CapsulePlacePicker(initial: CapsulePlace?, radius: Int, onPick: (CapsulePlac
             searchMessage = null
           }
         },
-        placeholder = "장소 이름으로 찾기",
+        placeholder = "장소 이름이나 주소로 찾기",
         onSubmit = ::search,
         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp),
       )
@@ -233,8 +234,8 @@ fun CapsulePlacePicker(initial: CapsulePlace?, radius: Int, onPick: (CapsulePlac
 private fun ResultList(
   searching: Boolean,
   message: String?,
-  results: List<PlaceSummary>,
-  pick: (PlaceSummary) -> Unit,
+  results: List<LocalPlace>,
+  pick: (LocalPlace) -> Unit,
   modifier: Modifier,
 ) {
   LazyColumn(modifier.fillMaxWidth()) {
@@ -249,7 +250,7 @@ private fun ResultList(
       }
     }
     if (!searching) {
-      items(results, key = { it.placeId }) { result ->
+      items(results, key = { "${it.name}|${it.lat}|${it.lng}" }) { result ->
         Row(
           Modifier
             .fillMaxWidth()
@@ -260,8 +261,11 @@ private fun ResultList(
         ) {
           EGIcon(R.drawable.ic_pin, tint = CapsuleColor.wax, size = 22.dp)
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(result.title, style = EGFont.body(15.sp, FontWeight.Bold), color = EG.textTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(result.region.name, style = EGFont.body(12.sp), color = EG.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+              Text(result.name, style = EGFont.body(15.sp, FontWeight.Bold), color = EG.textTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+              result.category?.let { Text(it, style = EGFont.body(11.sp), color = EG.textSecondary, maxLines = 1) }
+            }
+            Text(result.address, style = EGFont.body(12.sp), color = EG.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
         }
         HorizontalDivider(Modifier.padding(start = 54.dp), color = EG.divider)

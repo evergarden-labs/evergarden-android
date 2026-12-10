@@ -1,5 +1,15 @@
 package com.ysj.evergarden.ui.archive
 
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.drawBehind
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -131,9 +141,10 @@ private val LiveGreen = Color(0xFF3FA34D)
  * - 머리띠: 완료 · 제목 · 저장 상태
  * - 쪽: 폴라로이드 · 스크랩북은 끌어서 옮기기 · 모서리로 크기 · 위 손잡이로 회전
  *       책 · 앨범은 칸을 눌러 고르고 앞 · 뒤로 순서만 바꿔요
- * - 고른 사진 도구: 캡션(300자) · ☆ 대표 · 쪽/순서 옮기기 · 맨 앞 · 빼기
+ * - 고른 사진 도구: 쪽 위 사진 바로 옆에 작은 줄로 — 캡션 · 쪽/순서 옮기기 · ☆ 대표 · 빼기
+ *   (아래 칸이 새로 생기지 않아 쪽 크기가 흔들리지 않아요. 캡션은 키보드 바로 위 입력칸)
  * - 아래: 사진 · 영상 넣기 · 스티커 · 자동 배치(미리 보고 적용)
- * - 스티커: 서랍에서 골라 붙이고, 끌어서 옮기기 · 크기 · 회전 · 맨 앞 · 떼기 (모든 테마에서 사진 위)
+ * - 스티커: 서랍에서 골라 붙이고, 쪽 위 손잡이로 옮기기 · 크기 · 회전 · 떼기 (모든 테마에서 사진 위)
  * 함께 편집 중이면 머리띠에 접속한 사람 · 초대 버튼, 캔버스 위에 충돌 · 다시 연결 알림을 보여요
  */
 @Composable
@@ -145,14 +156,21 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit, onLef
   var showUploadCard by remember { mutableStateOf(archive.upload.phase != ArchiveMediaUpload.Phase.IDLE) }
   var confirmRemove by remember { mutableStateOf<ArchiveItem?>(null) }
   var caption by remember { mutableStateOf("") }
+  /** 도구 줄의 '캡션'을 눌러 키보드 위 입력칸을 연 사진 */
+  var captionTarget by remember { mutableStateOf<ArchiveItem?>(null) }
   val focusManager = LocalFocusManager.current
 
-  val selected = editor.selected
-  LaunchedEffect(editor.selectedId) { caption = editor.selected?.caption.orEmpty() }
+  LaunchedEffect(editor.selectedId) {
+    // 캡션을 쓰다가 다른 사진을 고르면 쓰던 사진에 저장해요
+    captionTarget?.let { if (it.itemId != editor.selectedId) editor.saveCaption(it, caption) }
+    captionTarget = null
+    caption = editor.selected?.caption.orEmpty()
+  }
 
   fun saveCaption() {
     focusManager.clearFocus()
-    val item = editor.selected ?: return
+    val item = captionTarget ?: return
+    captionTarget = null
     editor.saveCaption(item, caption)
   }
 
@@ -192,7 +210,8 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit, onLef
       // 아래 화면(보기)으로 손이 새지 않게
       .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } },
   ) {
-    Column(Modifier.fillMaxSize().imePadding()) {
+    // 키보드가 올라와도 쪽은 그대로 — 캡션 입력칸만 키보드 위로 (아래 CaptionBar)
+    Column(Modifier.fillMaxSize()) {
       EditHeader(
         archive,
         editor,
@@ -214,23 +233,21 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit, onLef
         )
       }
       Box(Modifier.weight(1f).fillMaxWidth()) {
-        EditCanvas(editor, archive, Modifier.fillMaxSize()) { confirmRemove = it }
+        EditCanvas(
+          editor,
+          archive,
+          Modifier.fillMaxSize(),
+          onCaption = { item ->
+            caption = item.caption.orEmpty()
+            captionTarget = item
+          },
+          onBeforeAction = ::saveCaption,
+        ) { confirmRemove = it }
         LiveBanner(archive, editor, conflict, Modifier.align(Alignment.TopCenter))
       }
       EditPageControls(editor, archive)
 
-      selected?.let { item ->
-        ItemTools(
-          editor,
-          item,
-          caption,
-          onCaption = { caption = it.replace("\n", "").take(ArchiveLayoutLimit.CAPTION) },
-          onCaptionDone = ::saveCaption,
-          onBeforeAction = ::saveCaption,
-          onRemove = { confirmRemove = it },
-        )
-      }
-      editor.selectedSticker?.let { StickerTools(editor, archive, it) }
+      // 사진 · 스티커를 골라도 아래 칸은 생기지 않아요 — 도구는 쪽 위에
       if (editor.showsStickerDrawer) StickerDrawer(editor)
 
       EditBottomBar(
@@ -242,6 +259,16 @@ fun ArchiveEditScreen(archive: ArchiveDetailViewModel, onDone: () -> Unit, onLef
           picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         },
         onBeforeAction = ::saveCaption,
+      )
+    }
+
+    captionTarget?.let { item ->
+      CaptionBar(
+        isBook = editor.theme == ArchiveTheme.BOOK,
+        caption = caption,
+        onCaption = { caption = it.replace("\n", "").take(ArchiveLayoutLimit.CAPTION) },
+        onDone = ::saveCaption,
+        modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
       )
     }
 
@@ -478,18 +505,35 @@ private sealed interface EditTarget {
  * 책 · 앨범 칸 누르기는 쪽 그림이 받아요. 아무것도 안 잡은 빈 곳을 누르면 고른 것을 풀어요
  */
 @Composable
-private fun EditCanvas(editor: ArchiveEditModel, archive: ArchiveDetailViewModel, modifier: Modifier, onRemove: (ArchiveItem) -> Unit) {
+private fun EditCanvas(
+  editor: ArchiveEditModel,
+  archive: ArchiveDetailViewModel,
+  modifier: Modifier,
+  onCaption: (ArchiveItem) -> Unit,
+  onBeforeAction: () -> Unit,
+  onRemove: (ArchiveItem) -> Unit,
+) {
   val page = editor.page
   val density = LocalDensity.current
   val currentOnRemove by rememberUpdatedState(onRemove)
   // 쪽이 놓인 자리(px) — 그릴 때 적어 두고 손가락 계산에 써요
   val frame = remember { PageFrame() }
+  // 고른 사진 자리(화면 기준) · 이 판의 화면 위치 · 도구 줄 크기와 자리(판 기준) — 도구 줄을 사진 옆에 붙여요
+  val selectedBounds = remember { mutableStateOf<Rect?>(null) }
+  var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
+  var toolbarSize by remember { mutableStateOf(IntSize.Zero) }
+  val toolbarHit = remember { PageFrame() }
   // 손잡이가 쪽 밖으로 조금 나가서, 손가락은 쪽 둘레 여백까지 받아요
   BoxWithConstraints(
-    modifier.pointerInput(editor) {
+    modifier.onGloballyPositioned { canvasOrigin = it.positionInRoot() }.pointerInput(editor) {
       awaitEachGesture {
         val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (editor.isPreviewing) return@awaitEachGesture
+        // 도구 줄 누르기는 도구 줄 버튼이 받아요
+        val p = first.position
+        if (editor.selected != null && p.x >= toolbarHit.x && p.x <= toolbarHit.x + toolbarHit.width &&
+          p.y >= toolbarHit.y && p.y <= toolbarHit.y + toolbarHit.height
+        ) return@awaitEachGesture
         // 키보드가 뜨면 쪽 크기가 바뀌어서 누를 때마다 다시 읽어요
         val origin = Offset(frame.x, frame.y)
         val down = first
@@ -566,7 +610,46 @@ private fun EditCanvas(editor: ArchiveEditModel, archive: ArchiveDetailViewModel
       frame.width = w.toPx()
       frame.height = h.toPx()
     }
-    Box(Modifier.offset(left, top).size(w, h)) { PageContent(editor, archive, page, w, h) }
+    CompositionLocalProvider(LocalSelectedBounds provides selectedBounds) {
+      Box(Modifier.offset(left, top).size(w, h)) { PageContent(editor, archive, page, w, h) }
+    }
+
+    // 고른 사진 도구 줄 — 사진 바로 아래, 자리가 없으면 위, 그래도 없으면 사진 안쪽 아래 (쪽 안에서만)
+    val item = editor.selected
+    val bounds = selectedBounds.value
+    if (item != null && bounds != null && !editor.isPreviewing) {
+      val local = bounds.translate(-canvasOrigin)
+      ItemToolbar(
+        editor,
+        item,
+        onCaption = { onCaption(item) },
+        onBeforeAction = onBeforeAction,
+        onRemove = { currentOnRemove(item) },
+        modifier = Modifier
+          .onSizeChanged { toolbarSize = it }
+          .offset {
+            val tw = toolbarSize.width.toFloat()
+            val th = toolbarSize.height.toFloat()
+            val below = (if (editor.isFreeLayout) 30.dp else 8.dp).toPx()
+            val above = (if (editor.isFreeLayout) 46.dp else 8.dp).toPx()
+            val edge = 4.dp.toPx()
+            val minX = frame.x + edge
+            val maxX = maxOf(minX, frame.x + frame.width - tw - edge)
+            val x = (local.center.x - tw / 2).coerceIn(minX, maxX)
+            val bottom = frame.y + frame.height
+            val y = when {
+              local.bottom + below + th <= bottom -> local.bottom + below
+              local.top - above - th >= frame.y -> local.top - above - th
+              else -> minOf(local.bottom - th - 10.dp.toPx(), bottom - th - edge)
+            }
+            toolbarHit.x = x
+            toolbarHit.y = y
+            toolbarHit.width = tw
+            toolbarHit.height = th
+            IntOffset(x.roundToInt(), y.roundToInt())
+          },
+      )
+    }
   }
 }
 
@@ -895,134 +978,144 @@ private fun RotateHandle(color: Color, circle: Dp, lift: Dp, line: Dp, modifier:
   }
 }
 
-// 고른 사진 도구
+// 고른 사진 도구 (쪽 위에 떠요)
 
 @Composable
-private fun ItemTools(
+private fun ItemToolbar(
   editor: ArchiveEditModel,
   item: ArchiveItem,
-  caption: String,
-  onCaption: (String) -> Unit,
-  onCaptionDone: () -> Unit,
+  onCaption: () -> Unit,
   onBeforeAction: () -> Unit,
-  onRemove: (ArchiveItem) -> Unit,
+  onRemove: () -> Unit,
+  modifier: Modifier,
 ) {
   val busy = editor.saveState == ArchiveEditModel.SaveState.SAVING
+  fun act(work: () -> Unit) = { onBeforeAction(); work() }
+  Row(
+    modifier
+      .shadow(6.dp, CircleShape)
+      .background(ToolbarInk, CircleShape)
+      .border(1.5.dp, Color(0x99FFF6E8), CircleShape)
+      .padding(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(2.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    BarButton(R.drawable.ic_pencil, "캡션", enabled = true, onClick = onCaption)
+    if (editor.isFreeLayout) {
+      // 대표(☆) · 빼기(✕)는 사진 모서리 손잡이에 있어요
+      val page = editor.pageIndex(item)
+      BarButton(R.drawable.ic_chevron_right, "앞 쪽", enabled = !busy && page > 0, flipIcon = true, label = "앞 쪽으로 옮기기",
+        onClick = act { editor.moveToPage(item, -1) })
+      BarButton(R.drawable.ic_chevron_right, "다음 쪽", enabled = !busy && page < ArchiveLayoutLimit.MAX_PAGE, label = "다음 쪽으로 옮기기",
+        onClick = act { editor.moveToPage(item, 1) })
+    } else {
+      val (index, count) = editor.readingPosition(item)
+      BarButton(R.drawable.ic_chevron_right, "앞으로", enabled = !busy && index > 0, flipIcon = true, label = "앞 칸과 자리 바꾸기",
+        onClick = act { editor.moveInOrder(item, -1) })
+      BarButton(R.drawable.ic_chevron_right, "뒤로", enabled = !busy && index < count - 1, label = "뒤 칸과 자리 바꾸기",
+        onClick = act { editor.moveInOrder(item, 1) })
+      if (item.media.type == MediaType.IMAGE) {
+        BarButton(null, if (item.isCover) "★ 대표" else "☆ 대표", enabled = !busy, active = item.isCover,
+          label = if (item.isCover) "대표 사진이에요" else "대표 사진으로 정하기", onClick = act { editor.makeCover(item) })
+      }
+      BarButton(R.drawable.ic_trash, "빼기", enabled = !busy, tint = Color(0xFFFFB4AC), onClick = act { onRemove() })
+    }
+  }
+}
+
+private val ToolbarInk = Color(0xF03B2A1E)
+
+@Composable
+private fun BarButton(
+  icon: Int?,
+  title: String,
+  enabled: Boolean,
+  active: Boolean = false,
+  flipIcon: Boolean = false,
+  tint: Color = Color(0xFFFFF6E8),
+  label: String? = null,
+  onClick: () -> Unit,
+) {
+  val color = if (active) Brown else tint
+  Row(
+    Modifier
+      .alpha(if (enabled) 1f else 0.35f)
+      .height(32.dp)
+      .background(if (active) CoverYellow else Color.Transparent, CircleShape)
+      .clip(CircleShape)
+      .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+      .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+      .padding(horizontal = 9.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (icon != null) {
+      Icon(
+        painterResource(icon),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(14.dp).graphicsLayer { if (flipIcon) rotationZ = 180f },
+      )
+    }
+    Text(title, style = EGFont.body(12.sp, FontWeight.Bold), color = color, maxLines = 1)
+  }
+}
+
+/** 캡션 입력 — 키보드 바로 위에 떠요. 완료 · 키보드 내리기로 저장 */
+@Composable
+private fun CaptionBar(isBook: Boolean, caption: String, onCaption: (String) -> Unit, onDone: () -> Unit, modifier: Modifier) {
   val focus = remember { FocusRequester() }
   var focused by remember { mutableStateOf(false) }
-  Column(
-    Modifier
-      .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+  LaunchedEffect(Unit) { focus.requestFocus() }
+  Row(
+    modifier
       .fillMaxWidth()
-      .background(Panel, RoundedCornerShape(12.dp))
-      .border(2.dp, EditInk, RoundedCornerShape(12.dp))
-      .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+      .background(Panel)
+      .drawBehind { drawRect(EditInk, size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
+      .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalAlignment = Alignment.Top,
   ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      ArchiveMediaThumb(
-        item.media,
-        Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).border(1.5.dp, EditInk, RoundedCornerShape(6.dp)),
-        playSize = 12.dp,
-      )
-      Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val isBook = editor.theme == ArchiveTheme.BOOK
-        BasicTextField(
-          caption,
-          onCaption,
-          Modifier
-            .fillMaxWidth()
-            .focusRequester(focus)
-            .onFocusChanged {
-              // 칸을 벗어나면 저장
-              if (focused && !it.isFocused) onCaptionDone()
-              focused = it.isFocused
-            }
-            .background(Color.White, RoundedCornerShape(8.dp))
-            .border(1.5.dp, EditInk.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .heightIn(min = 20.dp)
-            .semantics { contentDescription = "캡션" },
-          textStyle = EGFont.body(14.sp).copy(color = EG_TEXT),
-          maxLines = if (isBook) 3 else 2,
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-          keyboardActions = KeyboardActions(onDone = { onCaptionDone() }),
-          cursorBrush = SolidColor(EditInk),
-          decorationBox = { inner ->
-            Box {
-              if (caption.isEmpty()) {
-                Text(if (isBook) "이 쪽의 이야기" else "캡션을 적어 보세요", style = EGFont.body(14.sp), color = EditInk.copy(alpha = 0.45f))
-              }
-              inner()
-            }
-          },
-        )
-        Text("${caption.length}/${ArchiveLayoutLimit.CAPTION}", style = EGFont.body(11.sp), color = EditInk.copy(alpha = 0.6f))
-      }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      fun act(work: () -> Unit) = { onBeforeAction(); work() }
-      if (item.media.type == MediaType.IMAGE) {
-        ToolButton(
-          if (item.isCover) "★ 대표" else "☆ 대표",
-          active = item.isCover,
-          enabled = !busy,
-          label = if (item.isCover) "대표 사진이에요" else "대표 사진으로 정하기",
-          onClick = act { editor.makeCover(item) },
-        )
-      }
-      if (editor.isFreeLayout) {
-        val page = editor.pageIndex(item)
-        ToolButton("‹ 쪽", enabled = !busy && page > 0, label = "앞 쪽으로 옮기기", onClick = act { editor.moveToPage(item, -1) })
-        ToolButton("쪽 ›", enabled = !busy && page < ArchiveLayoutLimit.MAX_PAGE, label = "다음 쪽으로 옮기기", onClick = act { editor.moveToPage(item, 1) })
-        ToolButton("맨 앞", enabled = !busy, onClick = act { editor.bringToFront(item) })
-      } else {
-        val (index, count) = editor.readingPosition(item)
-        ToolButton("‹ 앞으로", enabled = !busy && index > 0, onClick = act { editor.moveInOrder(item, -1) })
-        ToolButton("뒤로 ›", enabled = !busy && index < count - 1, onClick = act { editor.moveInOrder(item, 1) })
-      }
-      Spacer(Modifier.weight(1f))
-      Box(
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      BasicTextField(
+        caption,
+        onCaption,
         Modifier
-          .alpha(if (busy) 0.4f else 1f)
-          .height(32.dp)
-          .background(RemoveRed, CircleShape)
-          .border(1.5.dp, EditInk, CircleShape)
-          .clickable(enabled = !busy, role = Role.Button) { onBeforeAction(); onRemove(item) }
-          .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-      ) { Text("빼기", style = EGFont.body(13.sp, FontWeight.Bold), color = Color.White) }
+          .fillMaxWidth()
+          .focusRequester(focus)
+          .onFocusChanged {
+            // 키보드를 내려 칸을 벗어나면 저장
+            if (focused && !it.isFocused) onDone()
+            focused = it.isFocused
+          }
+          .background(Color.White, RoundedCornerShape(10.dp))
+          .border(1.5.dp, EditInk.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+          .padding(horizontal = 12.dp, vertical = 10.dp)
+          .heightIn(min = 20.dp)
+          .semantics { contentDescription = "캡션" },
+        textStyle = EGFont.body(15.sp).copy(color = EG_TEXT),
+        maxLines = 3,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        cursorBrush = SolidColor(EditInk),
+        decorationBox = { inner ->
+          Box {
+            if (caption.isEmpty()) {
+              Text(if (isBook) "이 쪽의 이야기" else "캡션을 적어 보세요", style = EGFont.body(15.sp), color = EditInk.copy(alpha = 0.45f))
+            }
+            inner()
+          }
+        },
+      )
+      Text("${caption.length}/${ArchiveLayoutLimit.CAPTION}", style = EGFont.body(11.sp), color = EditInk.copy(alpha = 0.6f))
     }
-    Text(
-      when (editor.theme) {
-        ArchiveTheme.POLAROID, ArchiveTheme.SCRAPBOOK -> "끌어서 옮기기 · 모서리로 크기 · 위 손잡이로 회전 · ☆로 대표 사진 · 맨 앞으로 겹친 사진 위로"
-        ArchiveTheme.ALBUM -> "칸을 눌러 고르기 · 앞으로/뒤로 다른 칸과 바꾸기 · ☆로 대표 사진 · 사진은 칸에 맞춰져요"
-        ArchiveTheme.BOOK -> "한 쪽에 한 장 · 앞으로/뒤로 쪽 순서 바꾸기 · ☆로 대표 사진"
-      },
-      style = EGFont.body(11.sp),
-      color = EditInk.copy(alpha = 0.65f),
-    )
+    EGButton("완료", onDone, role = EGButtonRole.CONFIRM, size = EGButtonSize.SMALL)
   }
 }
 
 private val EG_TEXT = Color(0xFF3B2A1E)
 
-@Composable
-private fun ToolButton(title: String, active: Boolean = false, enabled: Boolean = true, label: String? = null, onClick: () -> Unit) {
-  Box(
-    Modifier
-      .alpha(if (enabled) 1f else 0.4f)
-      .height(32.dp)
-      .background(if (active) CoverYellow else Color.White, CircleShape)
-      .border(1.5.dp, EditInk, CircleShape)
-      .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-      .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
-      .padding(horizontal = 10.dp),
-    contentAlignment = Alignment.Center,
-  ) { Text(title, style = EGFont.body(13.sp, FontWeight.Bold), color = Brown, maxLines = 1) }
-}
-
-// 스티커 서랍 · 고른 스티커 도구
+// 스티커 서랍
 
 @Composable
 private fun StickerDrawer(editor: ArchiveEditModel) {
@@ -1076,60 +1169,6 @@ private fun StickerDrawer(editor: ArchiveEditModel) {
       color = EditInk.copy(alpha = 0.75f),
       textAlign = TextAlign.Center,
     )
-  }
-}
-
-@Composable
-private fun StickerTools(editor: ArchiveEditModel, archive: ArchiveDetailViewModel, decoration: ArchiveDecoration) {
-  val sticker = decoration.sticker ?: return
-  val busy = editor.saveState == ArchiveEditModel.SaveState.SAVING
-  // 함께 만드는 아카이브에서 누가 붙였는지 — 함께하는 사람 목록에 있을 때만
-  val author = archive.detail?.takeIf { it.collaborationStatus != CollaborationStatus.NONE }
-    ?.collaborators?.firstOrNull { it.userId == decoration.createdByUserId }?.nickname
-  Column(
-    Modifier
-      .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
-      .fillMaxWidth()
-      .background(Panel, RoundedCornerShape(18.dp))
-      .border(2.dp, EditInk, RoundedCornerShape(18.dp))
-      .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Box(
-        Modifier.size(40.dp).background(Paper, RoundedCornerShape(10.dp)).border(2.dp, Color(0xFFE2D3C1), RoundedCornerShape(10.dp)),
-        contentAlignment = Alignment.Center,
-      ) { PixelArt(sticker.image, Modifier.size((sticker.naturalWidth * 1.3f).dp, (sticker.naturalHeight * 1.3f).dp)) }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("${sticker.label} 스티커", style = EGFont.body(14.sp, FontWeight.Bold), color = Brown)
-        author?.let { Text("${it}님이 붙였어요", style = EGFont.body(12.sp), color = EditInk.copy(alpha = 0.75f)) }
-      }
-      StickerButton("맨 앞으로", DarkBrown, !busy) { editor.stickerToFront(decoration) }
-      StickerButton("떼기", Color(0xFFB3261E), !busy) { editor.removeSticker(decoration) }
-    }
-    Text(
-      "끌어서 옮기기 · 모서리로 크기 · 위 손잡이로 회전 · 사진과 달리 캡션은 없어요",
-      style = EGFont.body(12.sp),
-      color = EditInk.copy(alpha = 0.75f),
-      textAlign = TextAlign.Center,
-    )
-  }
-}
-
-@Composable
-private fun StickerButton(title: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
-  Box(Modifier.alpha(if (enabled) 1f else 0.4f).height(43.dp)) {
-    Box(Modifier.matchParentSize().padding(top = 3.dp).background(EditInk, CircleShape))
-    Box(
-      Modifier
-        .height(40.dp)
-        .background(Paper, CircleShape)
-        .border(2.dp, EditInk, CircleShape)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-        .padding(horizontal = 12.dp),
-      contentAlignment = Alignment.Center,
-    ) { Text(title, style = EGFont.body(13.sp, FontWeight.Bold), color = color) }
   }
 }
 

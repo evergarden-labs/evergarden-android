@@ -94,6 +94,13 @@ data class TimeCapsuleSummary(
       TimeCapsuleStatus.UNLOCKABLE, TimeCapsuleStatus.OPENED -> CapsuleArt.GROWN
       TimeCapsuleStatus.SEALED -> if ((waitedFraction() ?: 0.5) < 0.5) CapsuleArt.SEED else CapsuleArt.SPROUT
     }
+
+  /** 배경 없는 병 그림 (봉인 중 화면) */
+  val jarClearImage: Int
+    get() = when (status) {
+      TimeCapsuleStatus.UNLOCKABLE, TimeCapsuleStatus.OPENED -> CapsuleArt.GROWN_CLEAR
+      TimeCapsuleStatus.SEALED -> if ((waitedFraction() ?: 0.5) < 0.5) CapsuleArt.SEED_CLEAR else CapsuleArt.SPROUT_CLEAR
+    }
 }
 
 /** 열리는 조건 (상세에만) */
@@ -179,7 +186,26 @@ data class CapsuleReply(val title: String, val to: PostAuthor?)
 @Serializable
 data class CapsulePlace(val lat: Double, val lng: Double, val name: String? = null)
 
+/** 카카오 로컬로 찾은 생활 장소 — 아파트 · 학교 · 가게 · 주소 (GET /places/local-search) */
+@Serializable
+data class LocalPlace(
+  val name: String,
+  /** 도로명, 없으면 지번 */
+  val address: String,
+  /** 카카오 분류 마지막 단계("아파트", "카페"). 주소로 찾았으면 null */
+  val category: String? = null,
+  val lat: Double,
+  val lng: Double,
+)
+
 object TimeCapsuleApi {
+  /** 캡슐 열릴 장소 찾기 — 카카오맵 검색과 같은 결과 (관광지 목록엔 없는 곳까지). 기준 좌표가 있으면 함께 */
+  fun searchLocalPlaces(query: String, near: Pair<Double, Double>? = null) = ApiRequest.of<List<LocalPlace>>(
+    HttpMethod.GET,
+    "/places/local-search",
+    query = Query.optional("query" to query, "lat" to near?.first?.toString(), "lng" to near?.second?.toString()),
+  )
+
   /** 내 타임캡슐 — 봉인 · 해제 함께, 최신순 (TC-02) */
   fun capsules(cursor: String?, size: Int = PageSize.DEFAULT) =
     ApiRequest.cursor<TimeCapsuleSummary>("/time-capsules", Query.cursor(cursor, size))
@@ -220,6 +246,10 @@ object CapsuleArt {
   val SEED = R.drawable.capsule_jar_seed
   val SPROUT = R.drawable.capsule_jar_sprout
   val GROWN = R.drawable.notif_capsule_open
+  /** 같은 병의 배경 없는 그림 — 봉인 중 화면 · 알림 아이콘처럼 바탕 위에 병만 올릴 때 */
+  val SEED_CLEAR = R.drawable.capsule_jar_seed_clear
+  val SPROUT_CLEAR = R.drawable.capsule_jar_sprout_clear
+  val GROWN_CLEAR = R.drawable.capsule_jar_grown_clear
 }
 
 object CapsuleText {

@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.archive
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -236,12 +237,12 @@ class ArchiveListViewModel : ViewModel() {
   }
 }
 
-private val ShelfBack = Color(0xFFB98456)
-private val Board = Color(0xFF6B4429)
-private val Ledge = Color(0xFF8A5A36)
+// 벽에 단 선반 — 크림 바탕 위 나무 판자
+private val Plank = Color(0xFFB9804F)
+private val PlankLight = Color(0xFFD49A62)
+private val ShelfTag = Color(0xFFF9D58C)
 private val LedgeLine = Color(0xFF4A2F1E)
 private val Label = Color(0xFFFFF1DC)
-private val SubLabel = Color(0xFFF3DFC5)
 private val CardInk = Color(0xFF2E1D12)
 
 /**
@@ -302,7 +303,7 @@ fun ArchiveListScreen() {
         is ArchiveListViewModel.Phase.Failed -> EGErrorStateView(phase.error, Modifier.fillMaxSize(), retry = viewModel::retry)
         ArchiveListViewModel.Phase.Loaded -> PullToRefreshBox(viewModel.isRefreshing, viewModel::refresh, Modifier.fillMaxSize()) {
           if (viewModel.archives.isEmpty()) {
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = tabBarInset(16.dp))) {
               EGEmptyStateView("아직 아카이브가 없어요", "여행 사진을 모아\n책이나 앨범으로 꾸며 보세요.", Modifier.padding(top = EGEmptyStateTop)) {
                 EGButton("+ 새 아카이브", { backStack.add(ArchiveCreateKey) }, role = EGButtonRole.PRIMARY, size = EGButtonSize.SMALL)
               }
@@ -317,27 +318,20 @@ fun ArchiveListScreen() {
   }
 }
 
-/** 나무 책장 */
+/** 벽에 단 선반 — 다른 탭과 같은 크림 바탕 위에, 종류마다 나무 판자 하나씩 */
 @Composable
 private fun Bookcase(viewModel: ArchiveListViewModel, onOpen: (ArchiveSummary) -> Unit) {
-  val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
   LazyColumn(
-    Modifier
-      .fillMaxSize()
-      .padding(start = 12.dp, end = 12.dp, top = 4.dp)
-      .clip(shape)
-      .background(ShelfBack)
-      .archiveTiled(ArchiveBackdrop.SHELF.image)
-      .border(3.dp, Board, shape),
+    Modifier.fillMaxSize(),
     // 아래는 하단 탭 바 높이만큼
-    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 120.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = tabBarInset(16.dp)),
+    verticalArrangement = Arrangement.spacedBy(22.dp),
   ) {
     if (viewModel.searchQuery != null) item(key = "search") { SearchSummary(viewModel) }
     viewModel.shelves.forEach { theme ->
       val list = viewModel.archives(theme)
-      // 검색 중엔 결과가 있는 칸만
-      if (viewModel.searchQuery == null || list.isNotEmpty()) {
+      // 아카이브가 있는 칸만 — 테마 칩을 골랐을 땐 비어 있어도 그 칸 하나는 보여요 (검색 중엔 결과 있는 칸만)
+      if (list.isNotEmpty() || (viewModel.themeFilter != null && viewModel.searchQuery == null)) {
         item(key = theme.name) { Shelf(theme, list, onOpen) }
       }
     }
@@ -361,49 +355,48 @@ private fun SearchSummary(viewModel: ArchiveListViewModel) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        CircularProgressIndicator(Modifier.size(16.dp), color = Label, strokeWidth = 2.dp)
-        Text("찾는 중…", style = title, color = Label)
+        CircularProgressIndicator(Modifier.size(16.dp), color = EG.textSecondary, strokeWidth = 2.dp)
+        Text("찾는 중…", style = title, color = EG.textTitle)
       }
       error != null -> Text(
         if (error.code == ApiErrorCode.INVALID_DATE_RANGE) "기간을 다시 확인해 주세요" else error.userMessage,
         style = title,
-        color = Label,
+        color = EG.textTitle,
       )
       else -> {
-        Text("‘${query.keyword}’ 아카이브 ${count}개", style = title, color = Label)
+        Text("‘${query.keyword}’ 아카이브 ${count}개", style = title, color = EG.textTitle)
         val note = when {
           query.periodLabel != null -> "이름과 ${query.periodLabel} 여행 기간으로 찾았어요. 기간은 사진의 촬영 날짜로 정해져요."
           count == 0 -> "이름 일부로 찾아요. \"2026.12\"처럼 쓰면 여행 기간으로도 찾아요."
           else -> null
         }
-        note?.let { Text(it, style = EGFont.body(12.sp), color = SubLabel) }
+        note?.let { Text(it, style = EGFont.body(12.sp), color = EG.textSecondary) }
       }
     }
   }
 }
 
-/** 책장 한 칸 */
+/** 선반 한 칸 — 이름 꼬리표 · 물건들 · 나무 판자와 받침쇠 */
 @Composable
 private fun Shelf(theme: ArchiveTheme, archives: List<ArchiveSummary>, onOpen: (ArchiveSummary) -> Unit) {
   val isBook = theme == ArchiveTheme.BOOK
   Column {
     Row(
       Modifier
-        .padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 6.dp)
+        .padding(start = 4.dp)
+        .background(ShelfTag, RoundedCornerShape(6.dp))
+        .border(2.dp, LedgeLine, RoundedCornerShape(6.dp))
+        .padding(horizontal = 10.dp, vertical = 3.dp)
         .semantics(mergeDescendants = true) { heading() },
       verticalAlignment = Alignment.Bottom,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      Text(theme.label, style = EGFont.display(17.sp), color = Label)
-      Text(theme.name, style = EGFont.body(12.sp), color = SubLabel, modifier = Modifier.clearAndSetSemantics {})
-      if (archives.isNotEmpty()) Text("${archives.size}", style = EGFont.body(12.sp, FontWeight.Bold), color = SubLabel)
+      Text(theme.label, style = EGFont.display(15.sp), color = LedgeLine)
+      if (archives.isNotEmpty()) Text("${archives.size}", style = EGFont.body(12.sp, FontWeight.Bold), color = LedgeLine)
     }
     LazyRow(
-      Modifier
-        .fillMaxWidth()
-        .heightIn(min = if (isBook) 150.dp else 0.dp)
-        .background(Board, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)),
-      contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = if (isBook) 14.dp else 12.dp, bottom = if (isBook) 0.dp else 8.dp),
+      Modifier.fillMaxWidth(),
+      contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = if (isBook) 0.dp else 6.dp),
       horizontalArrangement = Arrangement.spacedBy(if (isBook) 6.dp else 12.dp),
       verticalAlignment = Alignment.Bottom,
     ) {
@@ -423,15 +416,24 @@ private fun Shelf(theme: ArchiveTheme, archives: List<ArchiveSummary>, onOpen: (
         }
       }
     }
-    // 선반 받침
-    Box(
-      Modifier
-        .fillMaxWidth()
-        .height(12.dp)
-        .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
-        .background(Ledge)
-        .clearAndSetSemantics {},
-    ) { Box(Modifier.fillMaxWidth().height(3.dp).background(LedgeLine)) }
+    // 나무 판자 + 아래 받침쇠 두 개
+    Column(Modifier.clearAndSetSemantics {}) {
+      Box(
+        Modifier
+          .fillMaxWidth()
+          .height(12.dp)
+          .clip(RoundedCornerShape(3.dp))
+          .background(Plank)
+          .border(2.dp, LedgeLine, RoundedCornerShape(3.dp)),
+      ) {
+        Box(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp).fillMaxWidth().height(3.dp).background(PlankLight))
+      }
+      Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        repeat(2) {
+          Box(Modifier.size(8.dp, 9.dp).background(LedgeLine, RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp)))
+        }
+      }
+    }
   }
 }
 
@@ -444,7 +446,7 @@ private fun EmptySlot(theme: ArchiveTheme) {
       .size(200.dp, if (isBook) 110.dp else 96.dp)
       .drawBehind {
         drawRoundRect(
-          Color(0xFFD9B88F),
+          EG.lineDashed,
           cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
           style = androidx.compose.ui.graphics.drawscope.Stroke(
             2.dp.toPx(),
@@ -454,7 +456,7 @@ private fun EmptySlot(theme: ArchiveTheme) {
       },
     contentAlignment = Alignment.Center,
   ) {
-    Text("아직 ${theme.label}${theme.subjectParticle} 없어요", style = EGFont.body(13.sp, FontWeight.Bold), color = SubLabel)
+    Text("아직 ${theme.label}${theme.subjectParticle} 없어요", style = EGFont.body(13.sp, FontWeight.Bold), color = EG.textSecondary)
   }
 }
 
@@ -541,7 +543,7 @@ private fun AlbumItem(archive: ArchiveSummary) {
         CollabMark(CollaborationStatus.OPEN, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp))
       }
     }
-    Text(archive.title, style = EGFont.body(12.sp, FontWeight.Bold), color = Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(archive.title, style = EGFont.body(12.sp, FontWeight.Bold), color = EG.textTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (archive.collaborationStatus == CollaborationStatus.CLOSED) CollabMark(CollaborationStatus.CLOSED)
   }
 }

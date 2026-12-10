@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.capsule
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -274,7 +275,7 @@ fun TimeCapsuleListScreen() {
             }
           }
         }
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 190.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = tabBarInset(86.dp))) {
           Tabs(viewModel.tab) { viewModel.tab = it }
           Spacer(Modifier.height(16.dp))
           when (viewModel.phase) {
@@ -316,7 +317,7 @@ fun TimeCapsuleListScreen() {
       textStyle = EGFont.display(18.sp),
       modifier = Modifier
         .align(Alignment.BottomEnd)
-        .padding(end = 20.dp, bottom = 116.dp)
+        .padding(end = 20.dp, bottom = tabBarInset(14.dp))
         .semantics { contentDescription = "캡슐 묻기" },
     ) { Text("+ 캡슐 묻기") }
   }
@@ -458,20 +459,20 @@ private fun CapsuleRow(capsule: TimeCapsuleSummary, isSent: Boolean, onClick: ()
   }
 }
 
-/** 열어본 캡슐은 첫 사진, 없으면 유리병 */
+/** 열어본 캡슐은 첫 사진(둥근 틀), 없으면 배경 없는 유리병 */
 @Composable
 private fun CapsuleThumb(capsule: TimeCapsuleSummary, modifier: Modifier) {
   val jar = @Composable {
     Image(
-      ImageBitmap.imageResource(capsule.jarImage),
+      ImageBitmap.imageResource(capsule.jarClearImage),
       contentDescription = null,
       filterQuality = FilterQuality.None,
-      contentScale = ContentScale.Crop,
+      contentScale = ContentScale.Fit,
       modifier = Modifier.fillMaxSize(),
     )
   }
-  Box(modifier.clip(RoundedCornerShape(12.dp))) {
-    val url = capsule.thumbnailUrl
+  val url = capsule.thumbnailUrl
+  Box(if (url == null) modifier else modifier.clip(RoundedCornerShape(12.dp))) {
     if (url == null) {
       jar()
     } else {

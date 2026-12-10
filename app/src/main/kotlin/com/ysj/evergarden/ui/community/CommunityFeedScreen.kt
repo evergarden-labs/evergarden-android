@@ -1,5 +1,6 @@
 package com.ysj.evergarden.ui.community
 
+import com.ysj.evergarden.ui.tabs.tabBarInset
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -291,7 +292,7 @@ fun CommunityFeedScreen() {
 
   Box(Modifier.fillMaxSize().egPixelBackground(EGPattern.COMMUNITY)) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-      FeedHeader(viewModel, onCompose = { backStack.add(PostComposeKey) }, onPickRegion = { showRegionPicker = true })
+      FeedHeader(viewModel, onCompose = { backStack.add(PostComposeKey()) }, onPickRegion = { showRegionPicker = true })
 
       when (val phase = viewModel.phase) {
         CommunityFeedViewModel.Phase.Loading -> EGLoadingView()
@@ -302,13 +303,13 @@ fun CommunityFeedScreen() {
           modifier = Modifier.fillMaxSize(),
         ) {
           if (viewModel.posts.isEmpty()) {
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = tabBarInset(16.dp))) {
               EGEmptyStateView(emptyTitle(viewModel), emptyMessage(viewModel), Modifier.padding(top = EGEmptyStateTop))
             }
           } else {
             LazyColumn(
               // 아래는 하단 탭 바 높이만큼 비워요
-              contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 120.dp),
+              contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = tabBarInset(16.dp)),
               verticalArrangement = Arrangement.spacedBy(14.dp),
               modifier = Modifier.fillMaxSize(),
             ) {

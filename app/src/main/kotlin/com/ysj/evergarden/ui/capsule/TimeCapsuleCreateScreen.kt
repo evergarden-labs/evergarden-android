@@ -193,9 +193,16 @@ class TimeCapsuleCreateViewModel(context: Context, reply: CapsuleReply?) : ViewM
   /** 실제로 다른 사람에게 보내는지 */
   val isToOther get() = sendsToOther && recipient != null
 
-  /** 편지 칸 이름 — "미래의 나에게" · "바다정원사에게" */
+  /** 편지 칸 이름 — "미래의 나에게" · 다른 사람을 고르면 "미래의 너에게", 찾은 뒤엔 "바다정원사에게" */
   val letterTitle: String
-    get() = recipient?.takeIf { sendsToOther }?.let { "${it.nickname}에게" } ?: "미래의 나에게"
+    get() {
+      val to = recipient
+      return when {
+        !sendsToOther -> "미래의 나에게"
+        to == null -> "미래의 너에게"
+        else -> "${to.nickname}에게"
+      }
+    }
 
   /** 내일부터 고를 수 있어요 */
   val earliestDate: LocalDate get() = CapsuleText.today().plusDays(1)
@@ -469,11 +476,11 @@ private fun Header(onBack: () -> Unit) {
     EGIconButton(R.drawable.ic_back, "뒤로", onBack)
     Text("캡슐 묻기", style = EGFont.display(24.sp), color = EG.textTitle, modifier = Modifier.weight(1f).semantics { heading() })
     Image(
-      ImageBitmap.imageResource(CapsuleArt.SEED),
+      ImageBitmap.imageResource(CapsuleArt.SEED_CLEAR),
       contentDescription = null,
       filterQuality = FilterQuality.None,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.size(40.dp, 52.dp).clip(RoundedCornerShape(8.dp)),
+      contentScale = ContentScale.Fit,
+      modifier = Modifier.size(40.dp, 52.dp),
     )
   }
 }
@@ -717,6 +724,8 @@ private fun LetterSection(viewModel: TimeCapsuleCreateViewModel) {
   val shape = RoundedCornerShape(14.dp)
   val placeholder = if (viewModel.isToOther) {
     "열어 볼 날의 ${viewModel.recipient?.nickname.orEmpty()}님에게 하고 싶은 말을 적어 주세요"
+  } else if (viewModel.sendsToOther) {
+    "그날의 너에게 하고 싶은 말을 적어 주세요"
   } else {
     "그날의 나에게 하고 싶은 말을 적어 주세요"
   }
