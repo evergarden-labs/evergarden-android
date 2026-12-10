@@ -336,8 +336,8 @@ private fun Bookcase(viewModel: ArchiveListViewModel, onOpen: (ArchiveSummary) -
     if (viewModel.searchQuery != null) item(key = "search") { SearchSummary(viewModel) }
     viewModel.shelves.forEach { theme ->
       val list = viewModel.archives(theme)
-      // 검색 중엔 결과가 있는 칸만
-      if (viewModel.searchQuery == null || list.isNotEmpty()) {
+      // 아카이브가 있는 칸만 — 테마 칩을 골랐을 땐 비어 있어도 그 칸 하나는 보여요 (검색 중엔 결과 있는 칸만)
+      if (list.isNotEmpty() || (viewModel.themeFilter != null && viewModel.searchQuery == null)) {
         item(key = theme.name) { Shelf(theme, list, onOpen) }
       }
     }
