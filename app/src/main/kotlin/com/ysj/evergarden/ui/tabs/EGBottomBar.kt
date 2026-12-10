@@ -1,5 +1,12 @@
 package com.ysj.evergarden.ui.tabs
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.Image
@@ -54,17 +61,17 @@ import com.ysj.evergarden.designsystem.EGFont
 val LocalTabBarHeight = compositionLocalOf<Dp?> { null }
 
 /** 탭 바 높이를 아직 못 쟀을 때 (제스처 내비게이션 폰 기준) */
-val DefaultTabBarHeight = 104.dp
+val DefaultTabBarHeight = 116.dp
 
 /** 탭 화면에서 탭 바 위로 띄울 거리 */
 @Composable
 fun tabBarInset(extra: Dp): Dp = (LocalTabBarHeight.current ?: DefaultTabBarHeight) + extra
 
 /**
- * 공통 하단 탭 (디자인 캔버스 '8 공통 컴포넌트 › 하단 탭', iOS `CustomBottombar.swift`)
- * - 짙은 갈색 바탕, 위쪽 모서리만 26 둥글게
- * - 6칸 균등 배치, 픽셀 아이콘 32 + 영문 라벨
- * - 선택된 탭: 은은한 밝은 바탕 + 노란 글자, 나머지는 살짝 흐리게
+ * 공통 하단 탭 — 화면 위에 떠 있는 '게임 메뉴 창' (iOS `CustomBottombar.swift`)
+ * - 크림 바탕 + 두꺼운 진갈색 픽셀 테두리 + 안쪽 베이지 띠, 모서리는 계단처럼 깎아요
+ * - 6칸 균등 배치, 16×16 픽셀 아이콘 32 + 영문 라벨
+ * - 고른 탭: 연두 칸 + 초록 테두리 + 라벨 앞 ▶ 커서
  */
 @Composable
 fun EGBottomBar(
@@ -74,25 +81,52 @@ fun EGBottomBar(
   /** 탭 아이콘 오른쪽 위 빨간 숫자 (MY MENU ← 안 읽은 알림) */
   badges: Map<GardenTab, String> = emptyMap(),
 ) {
-  Row(
+  Box(
     modifier = modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-      .background(EG.navBackground)
-      // 시스템 내비게이션 바(제스처 막대) 영역까지 갈색으로 채우고, 버튼은 그 위에 둬요
+      // 시스템 내비게이션 바(제스처 막대) 위로 띄워요
       .windowInsetsPadding(WindowInsets.navigationBars)
-      .padding(top = 10.dp, start = 6.dp, end = 6.dp, bottom = 8.dp),
-    horizontalArrangement = Arrangement.SpaceEvenly,
+      .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
   ) {
-    GardenTab.entries.forEach { tab ->
-      BottomBarItem(
-        tab = tab,
-        isSelected = tab == selected,
-        badge = badges[tab],
-        onClick = { onSelect(tab) },
-        modifier = Modifier.weight(1f),
-      )
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .background(EG.navBorder, PixelCornerShape(4.dp))
+        .padding(4.dp)
+        .background(EG.navInnerBorder, PixelCornerShape(4.dp))
+        .padding(4.dp)
+        .background(EG.navBackground, PixelCornerShape(3.dp))
+        .padding(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      GardenTab.entries.forEach { tab ->
+        BottomBarItem(
+          tab = tab,
+          isSelected = tab == selected,
+          badge = badges[tab],
+          onClick = { onSelect(tab) },
+          modifier = Modifier.weight(1f),
+        )
+      }
     }
+  }
+}
+
+/** 네 모서리를 두 칸 계단으로 깎은 네모 (픽셀 창 모양) */
+class PixelCornerShape(private val step: Dp) : Shape {
+  override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    val s = with(density) { step.toPx() }
+    val w = size.width
+    val h = size.height
+    val path = Path().apply {
+      moveTo(2 * s, 0f)
+      lineTo(w - 2 * s, 0f); lineTo(w - 2 * s, s); lineTo(w - s, s); lineTo(w - s, 2 * s); lineTo(w, 2 * s)
+      lineTo(w, h - 2 * s); lineTo(w - s, h - 2 * s); lineTo(w - s, h - s); lineTo(w - 2 * s, h - s); lineTo(w - 2 * s, h)
+      lineTo(2 * s, h); lineTo(2 * s, h - s); lineTo(s, h - s); lineTo(s, h - 2 * s); lineTo(0f, h - 2 * s)
+      lineTo(0f, 2 * s); lineTo(s, 2 * s); lineTo(s, s); lineTo(2 * s, s)
+      close()
+    }
+    return Outline.Generic(path)
   }
 }
 
@@ -110,8 +144,16 @@ private fun BottomBarItem(
 
   Column(
     modifier = modifier
-      .clip(RoundedCornerShape(14.dp))
-      .background(if (isSelected) EG.navActiveHighlight else Color.Transparent)
+      .then(
+        if (isSelected) {
+          Modifier
+            .background(EG.navActiveBorder, PixelCornerShape(3.dp))
+            .padding(3.dp)
+            .background(EG.navActiveHighlight, PixelCornerShape(2.dp))
+        } else {
+          Modifier.padding(3.dp)
+        },
+      )
       .clickable(
         interactionSource = remember { MutableInteractionSource() },
         indication = null,
@@ -123,7 +165,7 @@ private fun BottomBarItem(
         contentDescription = tab.accessibilityName
         if (badge != null) stateDescription = "안 읽은 알림 ${badge}개"
       }
-      .padding(vertical = 4.dp),
+      .padding(top = 4.dp, bottom = 2.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Box(modifier = Modifier.height(32.dp), contentAlignment = Alignment.Center) {
@@ -132,24 +174,31 @@ private fun BottomBarItem(
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = Modifier
-          .sizeIn(maxWidth = 44.dp, maxHeight = 32.dp)
-          .alpha(if (isSelected) 1f else 0.8f),
+          .size(32.dp),
       )
       if (badge != null) {
         CountBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
       }
     }
     // 좁은 폰 · 큰 글씨에서 'COMMUNITY'가 잘리지 않게, 칸에 안 들어가면 글자를 조금씩 줄여요
-    Text(
-      text = tab.label,
-      style = EGFont.body(9.5.sp, FontWeight.Bold),
-      letterSpacing = 0.2.sp,
-      color = if (isSelected) EG.navActive else EG.navInactive,
-      maxLines = 1,
-      autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 9.5.sp, stepSize = 0.25.sp),
-      textAlign = TextAlign.Center,
-      modifier = Modifier.padding(top = 5.dp),
-    )
+    val labelColor = if (isSelected) EG.navActive else EG.navInactive
+    Row(
+      modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+      // 게임 메뉴의 선택 커서
+      if (isSelected) Text("▶", style = EGFont.body(6.sp, FontWeight.Black), color = labelColor)
+      Text(
+        text = tab.label,
+        style = EGFont.body(9.5.sp, FontWeight.Bold),
+        letterSpacing = 0.2.sp,
+        color = labelColor,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 9.5.sp, stepSize = 0.25.sp),
+        textAlign = TextAlign.Center,
+      )
+    }
   }
 }
 
