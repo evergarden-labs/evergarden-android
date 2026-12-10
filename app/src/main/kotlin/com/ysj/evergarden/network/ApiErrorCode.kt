@@ -81,5 +81,7 @@ value class ApiErrorCode(val raw: String) {
     // 500 · 503 — 서버 오류
     val INTERNAL_ERROR = ApiErrorCode("INTERNAL_ERROR")
     val TOUR_API_UNAVAILABLE = ApiErrorCode("TOUR_API_UNAVAILABLE")
+    /** 캡슐 장소 찾기 — 카카오 로컬이 응답하지 않음 */
+    val PLACE_SEARCH_UNAVAILABLE = ApiErrorCode("PLACE_SEARCH_UNAVAILABLE")
   }
 }

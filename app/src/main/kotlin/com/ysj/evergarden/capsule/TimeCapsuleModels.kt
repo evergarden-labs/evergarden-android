@@ -186,7 +186,26 @@ data class CapsuleReply(val title: String, val to: PostAuthor?)
 @Serializable
 data class CapsulePlace(val lat: Double, val lng: Double, val name: String? = null)
 
+/** 카카오 로컬로 찾은 생활 장소 — 아파트 · 학교 · 가게 · 주소 (GET /places/local-search) */
+@Serializable
+data class LocalPlace(
+  val name: String,
+  /** 도로명, 없으면 지번 */
+  val address: String,
+  /** 카카오 분류 마지막 단계("아파트", "카페"). 주소로 찾았으면 null */
+  val category: String? = null,
+  val lat: Double,
+  val lng: Double,
+)
+
 object TimeCapsuleApi {
+  /** 캡슐 열릴 장소 찾기 — 카카오맵 검색과 같은 결과 (관광지 목록엔 없는 곳까지). 기준 좌표가 있으면 함께 */
+  fun searchLocalPlaces(query: String, near: Pair<Double, Double>? = null) = ApiRequest.of<List<LocalPlace>>(
+    HttpMethod.GET,
+    "/places/local-search",
+    query = Query.optional("query" to query, "lat" to near?.first?.toString(), "lng" to near?.second?.toString()),
+  )
+
   /** 내 타임캡슐 — 봉인 · 해제 함께, 최신순 (TC-02) */
   fun capsules(cursor: String?, size: Int = PageSize.DEFAULT) =
     ApiRequest.cursor<TimeCapsuleSummary>("/time-capsules", Query.cursor(cursor, size))
