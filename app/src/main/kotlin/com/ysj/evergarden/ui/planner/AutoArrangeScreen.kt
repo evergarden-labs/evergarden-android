@@ -223,14 +223,25 @@ fun AutoArrangeScreen(tripId: Long, dayNumber: Int) {
             EGButton("일정으로 돌아가기", { backStack.removeLastOrNull() }, role = EGButtonRole.SECONDARY, size = EGButtonSize.SMALL)
           }
         } else {
-          Column(Modifier.fillMaxSize()) {
-            ArrangeMap(plan, Modifier.fillMaxWidth().height(statusTop + 330.dp), topInset = statusTop + 110.dp)
+          // 시트는 손잡이 · 제목을 끌어 지도 위로 펼치거나 내릴 수 있어요 (일정 상세와 같아요)
+          ResizableSheetLayout(
+            defaultTop = statusTop + 320.dp,
+            // 끝까지 펼쳐도 위 거리 비교 카드는 가리지 않게
+            minTop = statusTop + 80.dp,
+            // 접어도 제목 · 일자 탭 · 결과 · 버튼은 남아요 (목록만 줄어요)
+            minSheetHeight = 340.dp,
+            contentMinHeight = 340.dp,
+            background = { coveredBottom ->
+              ArrangeMap(plan, Modifier.fillMaxSize(), topInset = statusTop + 110.dp, bottomInset = coveredBottom + 10.dp)
+            },
+          ) { handle, _ ->
             ArrangeSheet(
               viewModel,
               plan,
               keep = { backStack.removeLastOrNull() },
               apply = { apply(plan) },
-              modifier = Modifier.weight(1f),
+              modifier = Modifier.fillMaxSize(),
+              handle = handle,
             )
           }
         }
@@ -283,7 +294,12 @@ private fun Legend(plan: AutoArrangePlan) {
 }
 
 @Composable
-private fun ArrangeMap(plan: AutoArrangePlan, modifier: Modifier, topInset: androidx.compose.ui.unit.Dp) {
+private fun ArrangeMap(
+  plan: AutoArrangePlan,
+  modifier: Modifier,
+  topInset: androidx.compose.ui.unit.Dp,
+  bottomInset: androidx.compose.ui.unit.Dp,
+) {
   val context = LocalContext.current
   val density = LocalDensity.current.density
   val bitmaps = remember(context) { MapBitmaps(context, density) }
@@ -292,7 +308,7 @@ private fun ArrangeMap(plan: AutoArrangePlan, modifier: Modifier, topInset: andr
       contentDescription = "${plan.dayNumber}일차 AI 추천 순서 지도. 지금 ${GeoDistance.text(plan.currentMeters)}, 추천 ${GeoDistance.text(plan.proposedMeters)}"
     },
     topInset = topInset,
-    bottomInset = 20.dp,
+    bottomInset = bottomInset,
   ) { map ->
     LaunchedEffect(map, plan) {
       if (map != null) drawArrangement(map, plan, bitmaps, density)
@@ -324,7 +340,14 @@ private fun drawArrangement(map: KakaoMap, plan: AutoArrangePlan, bitmaps: MapBi
 }
 
 @Composable
-private fun ArrangeSheet(viewModel: AutoArrangeViewModel, plan: AutoArrangePlan, keep: () -> Unit, apply: () -> Unit, modifier: Modifier) {
+private fun ArrangeSheet(
+  viewModel: AutoArrangeViewModel,
+  plan: AutoArrangePlan,
+  keep: () -> Unit,
+  apply: () -> Unit,
+  modifier: Modifier,
+  handle: Modifier = Modifier,
+) {
   val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
   Column(
     modifier
@@ -335,7 +358,7 @@ private fun ArrangeSheet(viewModel: AutoArrangeViewModel, plan: AutoArrangePlan,
       .navigationBarsPadding(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(handle, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       val badge = RoundedCornerShape(10.dp)
       Box(
         Modifier.size(34.dp).background(EG.greenTint, badge).border(2.dp, EG.green, badge).clearAndSetSemantics {},
