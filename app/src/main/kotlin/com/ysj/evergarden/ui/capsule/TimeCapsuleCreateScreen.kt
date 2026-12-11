@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -123,6 +124,8 @@ import com.ysj.evergarden.ui.archive.ArchiveMediaUpload
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.TextStyle as DateTextStyle
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,8 +144,8 @@ class TimeCapsuleCreateViewModel(context: Context, reply: CapsuleReply?) : ViewM
   var photos by mutableStateOf<List<Uri>>(emptyList())
     private set
   var unlockType by mutableStateOf(CapsuleUnlockType.DATE)
-  /** 기본은 1년 뒤 */
-  var unlockDate by mutableStateOf(CapsuleText.today().plusYears(1))
+  /** 기본은 고를 수 있는 가장 가까운 날(내일) — 오늘은 서버가 받지 않아요 */
+  var unlockDate by mutableStateOf(CapsuleText.today().plusDays(1))
   var place by mutableStateOf<CapsulePlace?>(null)
   var radius by mutableStateOf(300)
   /** '다른 사람에게'를 골랐는지 (아니면 나에게) */
@@ -859,7 +862,38 @@ private fun DatePanel(viewModel: TimeCapsuleCreateViewModel) {
       },
       colors = colors,
     ) {
-      DatePicker(state = state, colors = colors, showModeToggle = false, title = null)
+      // 맨 위 큰 날짜 대신 작은 안내 — 고를 때마다 '얼마 뒤에 열리는지'가 바로 바뀌어요
+      val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+      DatePicker(
+        state = state,
+        colors = colors,
+        showModeToggle = false,
+        title = null,
+        headline = { if (picked != null) PickedDateInfo(picked) },
+      )
+    }
+  }
+}
+
+/** 달력 위 안내 — "열리는 날 · 2027.12.12 (일) · 1년 뒤" */
+@Composable
+private fun PickedDateInfo(date: LocalDate) {
+  val weekday = date.dayOfWeek.getDisplayName(DateTextStyle.SHORT, Locale.KOREAN)
+  val span = CapsuleText.span(CapsuleText.today(), date)
+  val shape = RoundedCornerShape(12.dp)
+  Column(
+    Modifier
+      .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
+      .fillMaxWidth()
+      .background(CapsuleColor.segment, shape)
+      .padding(horizontal = 14.dp, vertical = 10.dp)
+      .clearAndSetSemantics { contentDescription = "열리는 날 ${CapsuleText.dotted(date)} ${weekday}요일, $span 뒤" },
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    Text("열리는 날", style = EGFont.body(12.sp), color = EG.textSecondary)
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text("${CapsuleText.dotted(date)} ($weekday)", style = EGFont.body(18.sp, FontWeight.Bold), color = CapsuleColor.wax)
+      Text("· $span 뒤", style = EGFont.body(13.sp), color = EG.textBody, modifier = Modifier.padding(bottom = 2.dp))
     }
   }
 }
