@@ -180,7 +180,7 @@ fun GardenScreen() {
       }
       if (viewModel.phase == GardenViewModel.Phase.LOADED) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          GardenChip("여행 지도", R.drawable.ic_map) { backStack.add(TravelMapKey) }
+          GardenChip("방문 지역", R.drawable.ic_map) { backStack.add(TravelMapKey) }
           GardenChip("도감", R.drawable.ic_book) { backStack.add(GardenCollectionKey) }
         }
       }

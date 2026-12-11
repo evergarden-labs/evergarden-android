@@ -368,14 +368,14 @@ private fun MapHeader(viewModel: TravelMapViewModel, back: () -> Unit) {
   ) {
     EGIconButton(R.drawable.ic_back, "정원으로 돌아가기", back)
     Text(
-      "여행 지도",
+      "방문 지역",
       style = EGFont.display(26.sp),
       color = GardenColor.mapTitle,
       modifier = Modifier.weight(1f).semantics { heading() },
     )
     if (viewModel.phase == TravelMapViewModel.Phase.LOADED) {
       Text(
-        "방문 ${viewModel.visitedCount} / ${viewModel.statuses.size} 시·도",
+        "${viewModel.visitedCount} / ${viewModel.statuses.size} 시·도",
         style = EGFont.body(13.sp, FontWeight.Bold),
         color = EG.textBody,
         modifier = Modifier

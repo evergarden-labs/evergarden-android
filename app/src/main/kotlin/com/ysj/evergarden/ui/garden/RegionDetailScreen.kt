@@ -242,7 +242,7 @@ fun RegionDetailScreen(region: RegionSummary, lastVisitedAtMillis: Long? = null)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        EGIconButton(R.drawable.ic_back, "여행 지도로 돌아가기", back)
+        EGIconButton(R.drawable.ic_back, "방문 지역으로 돌아가기", back)
         Text(
           title,
           style = EGFont.display(26.sp),

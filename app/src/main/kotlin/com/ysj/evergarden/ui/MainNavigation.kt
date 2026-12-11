@@ -144,7 +144,7 @@ data class TimeCapsuleCreateKey(val replyTo: CapsuleReply?) : NavKey
 @Serializable
 data object TripCreateForPlaceKey : NavKey
 
-/** 여행 지도 · 지역 인증 (MAP-01 · 02) */
+/** 방문 지역 · 지역 인증 (MAP-01 · 02) */
 @Serializable
 data object TravelMapKey : NavKey
 
