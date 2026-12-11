@@ -1,6 +1,7 @@
 package com.ysj.evergarden.community
 
 import com.ysj.evergarden.archive.ArchiveTheme
+import com.ysj.evergarden.archive.Media
 import com.ysj.evergarden.network.ApiDateCoding
 import com.ysj.evergarden.network.ApiRequest
 import com.ysj.evergarden.network.HttpMethod
@@ -108,6 +109,8 @@ data class PostDetail(
   val sharedCourse: SharedCourseSummary? = null,
   val sharedArchive: SharedArchiveSummary? = null,
   val deletedShare: List<DeletedShare>? = null,
+  /** 글에 직접 붙인 사진 (ADR-080). 붙인 순서대로, 촬영 위치는 빠져서 와요 */
+  val media: List<Media> = emptyList(),
 ) {
   val isCourseDeleted get() = shareType.includesCourse && (sharedCourse == null || deletedShare?.contains(DeletedShare.COURSE) == true)
   val isArchiveDeleted get() = shareType.includesArchive && (sharedArchive == null || deletedShare?.contains(DeletedShare.ARCHIVE) == true)
@@ -132,6 +135,8 @@ data class PostCreateBody(
   val archiveId: Long? = null,
   /** 코스를 공유하면 서버가 일정에서 뽑아요 — 그땐 null */
   val regionCodes: List<String>? = null,
+  /** 붙인 사진 (최대 10장, 사진만). 없으면 null */
+  val mediaIds: List<Long>? = null,
 )
 
 @Serializable

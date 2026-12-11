@@ -1,9 +1,15 @@
 package com.ysj.evergarden.ui.community
 
+import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -36,9 +43,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
 import com.ysj.evergarden.R
 import com.ysj.evergarden.community.CommunityApi
 import com.ysj.evergarden.community.MyArchiveSummary
@@ -86,6 +100,7 @@ import com.ysj.evergarden.planner.TripSummary
 import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.PostComposeKey
 import com.ysj.evergarden.ui.PostDetailKey
+import com.ysj.evergarden.ui.archive.ArchiveMediaUpload
 import com.ysj.evergarden.ui.planner.RegionPicker
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -97,8 +112,10 @@ import kotlinx.coroutines.launch
  * - 코스는 내 일정에서, 아카이브는 내가 만든(OWNER) 것에서만 골라요. 남의 것은 서버가 403
  * - 코스를 공유하면 지역은 서버가 일정에서 뽑고, 코스 없이 올리면 지역을 꼭 골라야 해요 (REGION_REQUIRED)
  * - '둘 다'에서 코스를 고르면 연결된 아카이브를(반대도) 비어 있을 때 같이 채워 줘요
+ * - 사진을 10장까지 붙일 수 있어요 (ADR-080). 올리기를 누르면 먼저 올리고, 그 mediaId로 글을 올려요
  */
 class PostComposeViewModel(
+  context: Context,
   /** 일정 상세의 '코스 공유'로 열 때 미리 골라 둔 코스 — 그대로면 '버릴까요?'를 묻지 않아요 */
   private val presetCourse: TripSummary? = null,
 ) : ViewModel() {
@@ -120,6 +137,11 @@ class PostComposeViewModel(
   var regions by mutableStateOf<List<RegionSummary>>(emptyList())
     private set
   var content by mutableStateOf("")
+  /** 붙일 사진 — 고른 순서 그대로 */
+  var photos by mutableStateOf<List<Uri>>(emptyList())
+    private set
+  /** 사진 올리기 진행 */
+  val upload = ArchiveMediaUpload(context)
 
   var trips by mutableStateOf<List<TripSummary>>(emptyList())
     private set
@@ -163,8 +185,16 @@ class PostComposeViewModel(
       val courseChanged = course?.tripId != presetCourse?.tripId
       // 미리 고른 코스의 연결 아카이브를 자동으로 고른 것도 손대지 않은 걸로 봐요
       val archiveChanged = archive != null && archive?.archiveId != presetCourse?.linkedArchiveId
-      return courseChanged || archiveChanged || regions.isNotEmpty() || trimmedContent.isNotEmpty()
+      return courseChanged || archiveChanged || regions.isNotEmpty() || trimmedContent.isNotEmpty() || photos.isNotEmpty()
     }
+
+  // 사진
+
+  fun addPhotos(uris: List<Uri>) {
+    photos = (photos + uris.filterNot { it in photos }).take(PHOTO_LIMIT)
+  }
+
+  fun removePhoto(uri: Uri) { photos = photos - uri }
 
   // 고르기
 
@@ -251,14 +281,27 @@ class PostComposeViewModel(
   suspend fun post(): PostDetail? {
     if (!canPost) return null
     isPosting = true
-    val body = PostCreateBody(
-      content = trimmedContent,
-      tripId = if (kind.includesCourse) course?.tripId else null,
-      archiveId = if (kind.includesArchive) archive?.archiveId else null,
-      regionCodes = if (needsRegion) regions.map { it.code } else null,
-    )
     return try {
-      Api.client.data(CommunityApi.createPost(body))
+      // 1. 사진 올리기 — 한 장도 못 올렸으면 글도 올리지 않아요 (사진 없이 올라가면 놀라니까)
+      var mediaIds = emptyList<Long>()
+      if (photos.isNotEmpty()) {
+        mediaIds = upload.upload(photos)
+        if (mediaIds.isEmpty()) {
+          _messages.send(upload.failure ?: ArchiveMediaUpload.GENERIC_FAILURE)
+          return null
+        }
+      }
+      // 2. 글 올리기
+      val body = PostCreateBody(
+        content = trimmedContent,
+        tripId = if (kind.includesCourse) course?.tripId else null,
+        archiveId = if (kind.includesArchive) archive?.archiveId else null,
+        regionCodes = if (needsRegion) regions.map { it.code } else null,
+        mediaIds = mediaIds.ifEmpty { null },
+      )
+      val posted = Api.client.data(CommunityApi.createPost(body))
+      if (upload.skipped.isNotEmpty()) _messages.send("사진 ${upload.skipped.size}장은 넣지 못했어요")
+      posted
     } catch (e: ApiError) {
       when (e.code) {
         ApiErrorCode.TRIP_NOT_FOUND -> {
@@ -273,6 +316,7 @@ class PostComposeViewModel(
         }
         ApiErrorCode.NOT_RESOURCE_OWNER -> _messages.send("내가 만든 코스 · 아카이브만 공유할 수 있어요.")
         ApiErrorCode.REGION_REQUIRED -> _messages.send("코스 없이 올리려면 여행 지역을 골라 주세요.")
+        ApiErrorCode.MEDIA_NOT_FOUND, ApiErrorCode.INVALID_MEDIA_FORMAT -> _messages.send("사진을 붙이지 못했어요. 사진을 다시 골라 주세요.")
         else -> _messages.send(e.userMessage)
       }
       null
@@ -284,6 +328,8 @@ class PostComposeViewModel(
   companion object {
     const val MAX_CONTENT = 2000
     const val MAX_REGIONS = 5
+    /** 서버와 같은 한도 (ADR-080) */
+    const val PHOTO_LIMIT = 10
     /** 목록을 끝까지 받되 너무 많으면 여기까지만 (고르기 시트용) */
     private const val MAX_PAGES = 5
   }
@@ -293,12 +339,13 @@ class PostComposeViewModel(
  * 게시물 쓰기 (COMM-04) — 디자인 캔버스 'PostCompose'
  * 위: 닫기 · 게시물 쓰기 · 올리기
  * 무엇을 공유할까요?(코스 · 아카이브 · 둘 다) → 고른 코스 · 아카이브 카드(바꾸기) →
- * (코스 없이 올리면) 여행 지역 → 한마디 → 가져가면 어떻게 되는지 안내
+ * (코스 없이 올리면) 여행 지역 → 한마디 → 사진(10장까지) → 가져가면 어떻게 되는지 안내
  * 올리면 닫히고 피드 맨 위에 붙은 뒤 그 게시물 상세로 가요
  */
 @Composable
 fun PostComposeScreen(course: TripSummary? = null) {
-  val viewModel = viewModel { PostComposeViewModel(course) }
+  val context = LocalContext.current
+  val viewModel = viewModel { PostComposeViewModel(context.applicationContext, course) }
   val backStack = LocalBackStack.current
   val toast = rememberEGToastState()
   val scope = rememberCoroutineScope()
@@ -341,8 +388,16 @@ fun PostComposeScreen(course: TripSummary? = null) {
           size = EGButtonSize.SMALL,
           enabled = viewModel.canPost,
         ) {
-          if (viewModel.isPosting) CircularProgressIndicator(color = EG.onButtonDisabled, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-          else Text("올리기")
+          if (viewModel.isPosting) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              CircularProgressIndicator(color = EG.onButtonDisabled, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+              when (viewModel.upload.phase) {
+                ArchiveMediaUpload.Phase.PREPARING, ArchiveMediaUpload.Phase.UPLOADING ->
+                  Text("${Math.round(viewModel.upload.progress * 100)}%")
+                else -> Unit
+              }
+            }
+          } else Text("올리기")
         }
       }
 
@@ -391,6 +446,7 @@ fun PostComposeScreen(course: TripSummary? = null) {
 
         Label("한마디", Modifier.padding(top = 4.dp))
         ContentEditor(viewModel)
+        PhotoSection(viewModel)
         Note(viewModel.kind)
         val missing = viewModel.missing
         if (missing != null && viewModel.hasChanges) {
@@ -562,6 +618,92 @@ private fun ContentEditor(viewModel: PostComposeViewModel) {
 }
 
 /** 디자인 아래 안내 — 고른 종류에 따라 문장이 바뀌어요 */
+// 사진
+
+@Composable
+private fun PhotoSection(viewModel: PostComposeViewModel) {
+  val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PostComposeViewModel.PHOTO_LIMIT)) {
+    viewModel.addPhotos(it)
+  }
+  Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Label("사진")
+      Text("${viewModel.photos.size} / ${PostComposeViewModel.PHOTO_LIMIT} · 고르지 않아도 돼요", style = EGFont.body(12.sp), color = EG.textSecondary)
+    }
+    Row(
+      Modifier.horizontalScroll(rememberScrollState()).padding(top = 10.dp, end = 10.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      viewModel.photos.forEachIndexed { index, uri ->
+        ComposePhotoTile(uri, isCover = index == 0, enabled = !viewModel.isPosting) { viewModel.removePhoto(uri) }
+      }
+      if (viewModel.photos.size < PostComposeViewModel.PHOTO_LIMIT) {
+        val dash = Color(0xFFA88E76)
+        Column(
+          Modifier
+            .size(76.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .drawBehind {
+              drawRoundRect(
+                dash,
+                cornerRadius = CornerRadius(14.dp.toPx()),
+                style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+              )
+            }
+            .clickable(enabled = !viewModel.isPosting, role = Role.Button) {
+              picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            .semantics { contentDescription = "사진 추가" },
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center,
+        ) {
+          EGIcon(R.drawable.ic_plus, tint = EG.textSecondary, size = 22.dp)
+          Text("사진 추가", style = EGFont.body(11.sp, FontWeight.Bold), color = EG.textSecondary)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ComposePhotoTile(uri: Uri, isCover: Boolean, enabled: Boolean, onRemove: () -> Unit) {
+  val shape = RoundedCornerShape(14.dp)
+  Box {
+    AsyncImage(
+      model = uri,
+      contentDescription = null,
+      contentScale = ContentScale.Crop,
+      modifier = Modifier.size(76.dp).clip(shape).background(EG.surfaceMuted).border(2.dp, EG.outline, shape),
+    )
+    if (isCover) {
+      Text(
+        "대표",
+        style = EGFont.body(10.sp, FontWeight.Bold),
+        color = EG.textBody,
+        modifier = Modifier
+          .align(Alignment.TopStart)
+          .padding(5.dp)
+          .background(Color(0xFFFAD889), CircleShape)
+          .border(1.5.dp, EG.outline, CircleShape)
+          .padding(horizontal = 6.dp, vertical = 1.dp),
+      )
+    }
+    Box(
+      Modifier
+        .align(Alignment.TopEnd)
+        .offset(x = 10.dp, y = (-10).dp)
+        .size(36.dp)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onRemove)
+        .semantics { contentDescription = "사진 빼기" },
+      contentAlignment = Alignment.Center,
+    ) {
+      Box(Modifier.size(22.dp).background(EG.outline, CircleShape), contentAlignment = Alignment.Center) {
+        EGIcon(R.drawable.ic_close, tint = Color.White, size = 10.dp)
+      }
+    }
+  }
+}
+
 @Composable
 private fun Note(kind: PostComposeViewModel.Kind) {
   val text = listOfNotNull(
