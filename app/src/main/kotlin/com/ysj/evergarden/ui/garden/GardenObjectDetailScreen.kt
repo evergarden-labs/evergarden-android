@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
@@ -159,10 +160,13 @@ private fun Hero(plant: UserGardenObject) {
     val scale = maxWidth.value / 390f
     PixelImage(
       R.drawable.garden_bg,
+      // 칸(330dp)보다 큰 그림은 requiredSize만 쓰면 가운데 정렬돼서 270dp쯤 더 올라가요 —
+      // 위쪽에 붙인 다음 150만큼 올려야 iOS처럼 하늘·산·잔디 경계가 보여요
       Modifier
+        .align(Alignment.TopStart)
+        .wrapContentHeight(Alignment.Top, unbounded = true)
         .offset(y = (-150 * scale).dp)
-        .requiredSize(maxWidth, (844 * scale).dp)
-        .align(Alignment.TopStart),
+        .requiredSize(maxWidth, (844 * scale).dp),
       contentScale = ContentScale.FillBounds,
     )
     Box(
