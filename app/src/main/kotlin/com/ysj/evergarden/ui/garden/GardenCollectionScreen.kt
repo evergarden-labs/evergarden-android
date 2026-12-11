@@ -3,7 +3,6 @@ package com.ysj.evergarden.ui.garden
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -39,7 +37,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +60,6 @@ import com.ysj.evergarden.garden.UserGardenObject
 import com.ysj.evergarden.network.Api
 import com.ysj.evergarden.network.ApiError
 import com.ysj.evergarden.planner.RegionCatalog
-import com.ysj.evergarden.planner.RegionSummary
 import com.ysj.evergarden.ui.GardenObjectDetailKey
 import com.ysj.evergarden.ui.LocalBackStack
 import kotlinx.coroutines.async
@@ -87,15 +83,8 @@ class GardenCollectionViewModel : ViewModel() {
     private set
   var error by mutableStateOf<ApiError?>(null)
     private set
-  /** 고른 지역 코드 (null = 전체) */
-  var filter by mutableStateOf<String?>(null)
 
   val unlockedCount: Int get() = entries.count { it.owned != null }
-
-  /** 칩에 놓을 지역 (도감 순서, 겹치지 않게) */
-  val regions: List<RegionSummary> get() = entries.mapNotNull { it.plant.region }.distinctBy { it.code }
-
-  val shown: List<Entry> get() = filter?.let { code -> entries.filter { it.plant.region?.code == code } } ?: entries
 
   suspend fun load() {
     if (entries.isEmpty()) phase = Phase.LOADING
@@ -133,7 +122,7 @@ class GardenCollectionViewModel : ViewModel() {
 /**
  * 정원 → 도감 (iOS `GardenCollectionView`, GARDEN-01) — 디자인 캔버스 '정원 도감'
  * - 위: 뒤로 · '정원 도감' · n / 16 해금
- * - 지역 칩: 전체 + 식물이 있는 시/도
+ * - 지역마다 식물이 하나뿐이라 지역 칩 없이 전체만 보여요
  * - 3열 카드. 해금한 건 그림 · 이름 · 단계 점 · '부산 전용 · 다 자람' → 누르면 식물 상세
  *   아직인 건 그림자 실루엣 + '?' · '???' · '부산에서 해금' (누를 수 없어요)
  */
@@ -180,21 +169,6 @@ fun GardenCollectionScreen() {
         }
       }
       GardenCollectionViewModel.Phase.LOADED -> {
-        Row(
-          Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 2.dp)
-            .padding(bottom = 12.dp),
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          RegionChip("전체", viewModel.filter == null) { viewModel.filter = null }
-          viewModel.regions.forEach { region ->
-            RegionChip(RegionCatalog.shortName(region.name), viewModel.filter == region.code) {
-              viewModel.filter = if (viewModel.filter == region.code) null else region.code
-            }
-          }
-        }
         LazyVerticalGrid(
           columns = GridCells.Fixed(3),
           modifier = Modifier.weight(1f),
@@ -202,7 +176,7 @@ fun GardenCollectionScreen() {
           horizontalArrangement = Arrangement.spacedBy(10.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          items(viewModel.shown, key = { it.plant.gardenObjectId }) { entry ->
+          items(viewModel.entries, key = { it.plant.gardenObjectId }) { entry ->
             val owned = entry.owned
             if (owned != null) {
               UnlockedCard(entry.plant, owned) { backStack.add(GardenObjectDetailKey(owned)) }
@@ -216,22 +190,6 @@ fun GardenCollectionScreen() {
         }
       }
     }
-  }
-}
-
-@Composable
-private fun RegionChip(title: String, selected: Boolean, onClick: () -> Unit) {
-  Box(
-    Modifier
-      .height(34.dp)
-      .background(if (selected) GardenColor.chipOn else GardenColor.cardPaper, CircleShape)
-      .border(if (selected) 2.dp else 1.5.dp, if (selected) EG.outline else GardenColor.chipLine, CircleShape)
-      .clickable(role = Role.Button, onClick = onClick)
-      .semantics { this.selected = selected }
-      .padding(horizontal = 14.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(title, style = EGFont.body(13.sp, FontWeight.Bold), color = if (selected) EG.textTitle else EG.textBody)
   }
 }
 
