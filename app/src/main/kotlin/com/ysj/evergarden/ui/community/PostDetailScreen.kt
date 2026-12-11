@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -59,21 +61,23 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ysj.evergarden.R
 import com.ysj.evergarden.app.AppSession
+import com.ysj.evergarden.archive.Media
 import com.ysj.evergarden.community.CommunityApi
+import com.ysj.evergarden.community.PostAuthor
 import com.ysj.evergarden.community.PostDetail
 import com.ysj.evergarden.community.PostSummary
 import com.ysj.evergarden.community.RelativeTime
 import com.ysj.evergarden.community.SharedArchiveSummary
 import com.ysj.evergarden.community.SharedCourseSummary
 import com.ysj.evergarden.designsystem.EG
+import com.ysj.evergarden.designsystem.EGButton
+import com.ysj.evergarden.designsystem.EGButtonRole
+import com.ysj.evergarden.designsystem.EGButtonSize
 import com.ysj.evergarden.designsystem.EGConfirmDialog
 import com.ysj.evergarden.designsystem.EGEmptyStateView
 import com.ysj.evergarden.designsystem.EGErrorStateView
 import com.ysj.evergarden.designsystem.EGFont
 import com.ysj.evergarden.designsystem.EGIcon
-import com.ysj.evergarden.designsystem.EGButton
-import com.ysj.evergarden.designsystem.EGButtonRole
-import com.ysj.evergarden.designsystem.EGButtonSize
 import com.ysj.evergarden.designsystem.EGIconButton
 import com.ysj.evergarden.designsystem.EGMenu
 import com.ysj.evergarden.designsystem.EGMenuItem
@@ -86,12 +90,13 @@ import com.ysj.evergarden.network.ApiError
 import com.ysj.evergarden.network.ApiErrorCode
 import com.ysj.evergarden.planner.RegionCatalog
 import com.ysj.evergarden.planner.TripFormatting
-import com.ysj.evergarden.ui.LocalBackStack
 import com.ysj.evergarden.ui.AuthorProfileKey
+import com.ysj.evergarden.ui.LocalBackStack
+import com.ysj.evergarden.ui.PostEditKey
 import com.ysj.evergarden.ui.SharedArchiveKey
 import com.ysj.evergarden.ui.SharedCourseKey
-import com.ysj.evergarden.community.PostAuthor
-import com.ysj.evergarden.ui.PostEditKey
+import com.ysj.evergarden.ui.archive.ArchiveMediaViewer
+import com.ysj.evergarden.ui.archive.ViewerPage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -490,7 +495,9 @@ private fun PostBody(viewModel: PostDetailViewModel, detail: PostDetail?, previe
       if (openAuthor == null) Modifier
       else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "프로필 보기") { openAuthor(author) },
     )
-    if (photos.isNotEmpty()) {
+    if (detail != null && detail.media.isNotEmpty()) {
+      PostPhotoPager(detail.media)
+    } else if (photos.isNotEmpty()) {
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics {}) {
         photos.forEachIndexed { index, url ->
           val shape = when {
@@ -515,6 +522,43 @@ private fun PostBody(viewModel: PostDetailViewModel, detail: PostDetail?, previe
       Text("댓글 ${detail?.commentCount ?: preview.commentCount}", style = EGFont.body(14.sp), color = EG.textSecondary)
     }
     if (detail != null) Shares(detail, actions)
+  }
+}
+
+/** 글에 붙인 사진 (ADR-080) — 옆으로 넘기고, 누르면 크게 봐요 */
+@Composable
+private fun PostPhotoPager(media: List<Media>) {
+  val pager = rememberPagerState { media.size }
+  var viewerStart by remember { mutableStateOf<Long?>(null) }
+  Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp))) {
+    HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+      val item = media[page]
+      RemotePhoto(
+        item.thumbnailUrl ?: item.url,
+        Modifier
+          .fillMaxSize()
+          .clickable(onClickLabel = "크게 보기") { viewerStart = item.mediaId }
+          .semantics { contentDescription = "사진 ${page + 1} / ${media.size}" },
+        RoundedCornerShape(0.dp),
+      )
+    }
+    if (media.size > 1) {
+      Text(
+        "${pager.currentPage + 1} / ${media.size}",
+        style = EGFont.body(12.sp, FontWeight.Bold),
+        color = Color.White,
+        modifier = Modifier
+          .align(Alignment.TopEnd)
+          .padding(10.dp)
+          .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+          .padding(horizontal = 9.dp, vertical = 3.dp)
+          .clearAndSetSemantics {},
+      )
+    }
+  }
+  val start = viewerStart
+  if (start != null) {
+    ArchiveMediaViewer(media.map { ViewerPage(it.mediaId, it) }, start) { viewerStart = null }
   }
 }
 
